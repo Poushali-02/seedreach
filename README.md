@@ -2,6 +2,7 @@
 
 [![tests](https://github.com/Poushali-02/seedreach/actions/workflows/tests.yml/badge.svg)](https://github.com/Poushali-02/seedreach/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
+[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Poushali-02/badge.svg)](https://hub.xerj.org/contributors/Poushali-02)
 
 Finds early-stage startups that are hiring, reads what they build, finds a founder's email, and saves a
 personalised cold email to your **Gmail Drafts**. You review it and press Send. It never sends anything itself.
