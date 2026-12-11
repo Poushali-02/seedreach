@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "a54f7e9b47511ff6df04b08cf722d735e134f9d7",
+  "branch": "feat/outcome-evals",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"a54f7e9b47511ff6df04b08cf722d735e134f9d7","tree":"2bf894f86ade8a9f680eeafe70fb8ff8a7f176ba","files":{},"digest":"586d53c42502e5d037ef58b9b9eafc0e5723c438c0824fc10b36536eda2599a6"}
+}
