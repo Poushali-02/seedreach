@@ -161,3 +161,26 @@ def test_a_thin_page_upgraded_by_firecrawl_keeps_the_plain_reads_addresses():
                       firecrawl=firecrawl({"https://acme.dev": (200, NO_LINKS)}))
     page = scraper.fetch("https://acme.dev")
     assert page.read_with == "firecrawl" and "ada@acme.dev" in page.mailtos  # found by the plain read's team page
+
+
+def test_coverage_finds_founder_lines_and_labelled_names():
+    from evals.coverage import _founders, _found, _mentions_founder
+    from seedreach.intelligence.scraper import ScrapedPage
+
+    page = ScrapedPage(url="https://acme.dev", domain="acme.dev", text="Our story\nAda Lovelace, Co-founder & CEO\nJobs")
+    assert _mentions_founder(page) is True
+    assert _mentions_founder(ScrapedPage(url="u", domain="d", text="Founded in 2024 by engineers")) is False
+    assert _mentions_founder(None) is False
+    label = {"founder_first_name": "Ada", "founder_last_name": "Lovelace", "other_founders": "Bo Chen; "}
+    assert _founders(label) == [("Ada", "Lovelace"), ("Bo", "Chen")]
+    assert _found(page, _founders(label)) is True and _found(page, []) is None
+
+
+def test_a_budget_that_runs_out_mid_company_defers_the_whole_company():
+    from seedreach.intelligence.scraper import ScrapeDeferred
+
+    # the homepage costs the last credit; its team page would need one more
+    fc = firecrawl({"https://acme.dev": (200, HOME), "https://acme.dev/team": (200, TEAM)}, limit=1)
+    scraper = Scraper(Settings(), client=site({"https://acme.dev": (403, "blocked")}), firecrawl=fc)
+    with pytest.raises(ScrapeDeferred):
+        scraper.fetch("https://acme.dev")

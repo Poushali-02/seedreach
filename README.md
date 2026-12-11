@@ -107,7 +107,7 @@ cp .env.example .env                     # Windows: copy .env.example .env
 | `FIRECRAWL_API_KEY` | empty | Optional ([firecrawl.dev](https://www.firecrawl.dev), free tier about 1,000 credits a month). Reads a site the plain scraper couldn't (blocked, or built by JavaScript); a readable site never uses it. |
 | `FIRECRAWL_PAGES_PER_RUN` | `20` | Most Firecrawl page reads in one run (1 credit each) |
 | `TAVILY_API_KEY` | empty | Optional ([tavily.com](https://tavily.com), free tier about 1,000 credits a month). When a homepage links no team or about page, searches the company's own site for one. Only pages on that site are read. |
-| `TAVILY_SEARCHES_PER_RUN` | `10` | Most Tavily searches in one run |
+| `TAVILY_SEARCHES_PER_RUN` | `3` | Most Tavily searches in one run (low until it shows results) |
 
 ### 4. Set up Gmail access (`credentials.json`)
 

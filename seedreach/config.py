@@ -85,7 +85,7 @@ class Settings(BaseSettings):
     firecrawl_api_key: str = ""
     firecrawl_pages_per_run: int = 20
     tavily_api_key: str = ""
-    tavily_searches_per_run: int = 10
+    tavily_searches_per_run: int = 3  # 10 found nothing usable on 25 real companies (11 Dec); raise if it earns it
     # With an Apollo key: skip companies Apollo says have more than this many employees (before scraping,
     # so they cost no LLM call). Companies Apollo knows nothing about are kept. 0 turns the check off.
     max_employees: int = 100

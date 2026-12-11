@@ -245,6 +245,8 @@ class Scraper:
         for link in extra_links[:MAX_EXTRA_PAGES]:
             try:
                 sub_html, sub_url = get_html(link)
+            except ScrapeDeferred:  # budget ran out mid-company: read all of it next run, not half of it now
+                raise
             except ScrapeError as exc:
                 log.debug("skipping extra page: %s", exc)
                 continue
