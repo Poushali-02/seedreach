@@ -130,7 +130,9 @@ def score_row(label: dict[str, str], pred: Optional[dict[str, Any]], hook_ok: Op
         ),
         "hook_rule_problems": hook_rule_problems(pred.get("personalized_hook", "")),
         "hook_ok": hook_ok,
-        # #106: the per-company subject line (not part of "sendable": a fallback subject still sends)
+        # #106: the per-company subject line (not part of "sendable": a fallback subject still sends).
+        # Answers saved before #106 have no subject_line at all; they are left out of the subject metrics.
+        "subject_scored": "subject_line" in pred,
         "subject": pred.get("subject_line"),
         "subject_problems": subject_rule_problems(pred.get("subject_line"), label["company_name"]),
         "subject_on_topic": subject_on_topic(pred.get("subject_line"), pred.get("personalized_hook", ""),
@@ -164,6 +166,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     on_site = [r for r in scored if r["right_website"]]
     founders = Counter(r["founder"] for r in on_site)
     judged = [r for r in on_site if r["hook_ok"] is not None]
+    subj = [r for r in on_site if r.get("subject_scored")]  # answers that had a subject to score
     return {
         "rows": len(results),
         "failed_calls": len(results) - len(scored),
@@ -178,13 +181,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
         "invented_founder": pct(founders["invented"], len(on_site)),
         "hook_rules_ok": pct(sum(not r["hook_rule_problems"] for r in on_site), len(on_site)),
         "hook_grounded": pct(sum(r["hook_ok"] for r in judged), len(judged)),
-        "subject_given": pct(sum(bool(r.get("subject")) for r in on_site), len(on_site)),
-        "subject_rules_ok": pct(sum(not r.get("subject_problems") for r in on_site), len(on_site)),
-        "subject_on_topic": pct(sum(bool(r.get("subject_on_topic")) for r in on_site if r.get("subject")),
-                                sum(bool(r.get("subject")) for r in on_site)),
-        "subject_examples": [f"{r['domain']}: {r['subject']}" for r in on_site if r.get("subject")][:5],
-        "subject_off": [f"{r['domain']}: {r.get('subject')!r} ({'; '.join(r['subject_problems']) or 'off topic'})"
-                        for r in on_site if r.get("subject_problems") or r.get("subject_on_topic") is False],
+        "subject_given": pct(sum(bool(r["subject"]) for r in subj), len(subj)),
+        "subject_rules_ok": pct(sum(not r["subject_problems"] for r in subj), len(subj)),
+        "subject_on_topic": pct(sum(bool(r["subject_on_topic"]) for r in subj if r["subject"]),
+                                sum(bool(r["subject"]) for r in subj)),
+        "subject_off": [f"{r['domain']}: {r['subject']!r} ({'; '.join(r['subject_problems']) or 'off topic'})"
+                        for r in subj if r["subject_problems"] or r["subject_on_topic"] is False],
         "sendable": pct(sum(r["sendable"] for r in scored), len(scored)),
         # #46: software startups the model would skip (must stay 0), and non-software ones it catches
         "software_skipped": [r["domain"] for r in on_site if r["is_software"] and not r["pred_software"]],
@@ -253,8 +255,8 @@ def print_report(summary: dict[str, Any], title: str) -> None:
         f"  invented founder       {summary['invented_founder']}%",
         f"  hook follows rules     {summary['hook_rules_ok']}%",
         f"  hook grounded (human)  {summary['hook_grounded']}%" if summary["hook_grounded"] is not None else "",
-        f"  subject given          {summary['subject_given']}%",
-        f"  subject follows rules  {summary['subject_rules_ok']}%",
+        f"  subject given          {summary['subject_given']}%" if summary["subject_given"] is not None else "",
+        f"  subject follows rules  {summary['subject_rules_ok']}%" if summary["subject_rules_ok"] is not None else "",
         f"  subject on topic       {summary['subject_on_topic']}%" if summary["subject_on_topic"] is not None else "",
         f"  wrong website caught   {summary['wrong_website_caught']}%   "
         f"(company sites wrongly flagged: {summary['company_site_flagged']})",

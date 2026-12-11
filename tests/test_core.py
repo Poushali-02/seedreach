@@ -2518,3 +2518,16 @@ def test_eval_scores_subject_lines():
     assert subject_on_topic("Timeline sync with coding agents", hook, "An AI video editor.", "Cardboard") is True
     assert subject_on_topic("Scaling payments for banks", hook, "An AI video editor.", "Cardboard") is False
     assert subject_on_topic(None, hook, "", "Cardboard") is None
+
+
+def test_answers_saved_before_subject_lines_are_left_out_of_subject_scores():
+    from evals.run_evals import score_row, summarize
+
+    label = {"domain": "acme.dev", "company_name": "Acme", "core_domain": "DevTools",
+             "founder_first_name": "Ada", "founder_last_name": ""}
+    old = {"company_name": "Acme", "core_domain": "DevTools", "founder_first_name": "Ada",
+           "personalized_hook": "I was curious how Acme diffs release notes."}  # no subject_line key
+    summary = summarize([score_row(label, old, None)])
+    assert summary["subject_given"] is None and summary["subject_rules_ok"] is None and summary["subject_off"] == []
+    new = summarize([score_row(label, {**old, "subject_line": "Release note diffs"}, None)])
+    assert new["subject_given"] == 100.0
