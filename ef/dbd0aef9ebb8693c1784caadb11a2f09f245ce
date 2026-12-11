@@ -1,0 +1,122 @@
+.env.example
+  s_b9baf56ccf1243::t_f79f84555212b2 22-28
+README.md
+  s_b9baf56ccf1243::t_f79f84555212b2 107-110,457
+docs/ARCHITECTURE.md
+  s_b9baf56ccf1243::t_f79f84555212b2 32-37
+evals/coverage.py
+  s_b9baf56ccf1243::t_f79f84555212b2 1-162
+examples/github-actions-runner.yml
+  s_b9baf56ccf1243::t_f79f84555212b2 96-97
+seedreach/config.py
+  s_b9baf56ccf1243::t_f79f84555212b2 82-88
+seedreach/intelligence/crawlers.py
+  s_b9baf56ccf1243::t_f79f84555212b2 1-125
+seedreach/intelligence/scraper.py
+  s_b9baf56ccf1243::t_f79f84555212b2 8,15,23,52-55,68-69,142-155,157-158,160-163,197-204,206,208-238,240-244,250-252,256-258,269
+seedreach/pipeline.py
+  s_b9baf56ccf1243::t_f79f84555212b2 19,280-282,288-291
+tests/test_crawlers.py
+  s_b9baf56ccf1243::t_f79f84555212b2 1-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "efdbd0aef9ebb8693c1784caadb11a2f09f245ce",
+  "branch": "feat/outcome-evals",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:023567759889da2796f387ef3ed36efe2836b20229a4360ccce84b3b5f5e0f93",
+      "total_additions": 637,
+      "total_deletions": 8,
+      "accepted_lines": 637,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:023567759889da2796f387ef3ed36efe2836b20229a4360ccce84b3b5f5e0f93",
+      "stats": {
+        "total_additions": 637,
+        "total_deletions": 8,
+        "accepted_lines": 637,
+        "overriden_lines": 0,
+        "files": {
+          ".env.example": {
+            "total_additions": 7,
+            "total_deletions": 0,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 5,
+            "total_deletions": 1,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "docs/ARCHITECTURE.md": {
+            "total_additions": 6,
+            "total_deletions": 1,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "evals/coverage.py": {
+            "total_additions": 162,
+            "total_deletions": 0,
+            "accepted_lines": 162,
+            "overriden_lines": 0
+          },
+          "examples/github-actions-runner.yml": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "seedreach/config.py": {
+            "total_additions": 7,
+            "total_deletions": 0,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/crawlers.py": {
+            "total_additions": 125,
+            "total_deletions": 0,
+            "accepted_lines": 125,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/scraper.py": {
+            "total_additions": 81,
+            "total_deletions": 5,
+            "accepted_lines": 81,
+            "overriden_lines": 0
+          },
+          "seedreach/pipeline.py": {
+            "total_additions": 8,
+            "total_deletions": 1,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "tests/test_crawlers.py": {
+            "total_additions": 234,
+            "total_deletions": 0,
+            "accepted_lines": 234,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"efdbd0aef9ebb8693c1784caadb11a2f09f245ce","tree":"09df4273441fdd5b522cf3ee18a14f9abcdcc77e","files":{".env.example":"961c0fdc880a57e748108f305a5f9549536c104e","README.md":"e6a77841f988e2d27502e2ee22f9f7e2b9253a93","docs/ARCHITECTURE.md":"61329417a87c05509665568899acb272215e34db","evals/coverage.py":"4e4fbd310fbf3b6597c5e62096960758a9a69770","examples/github-actions-runner.yml":"83c281b14eb4d7eb9086c3317539a525efd6e3f0","seedreach/config.py":"678ebe2a4e98cf33e664151eb23b47ce36d297bd","seedreach/intelligence/crawlers.py":"8f0c299d03a02a3f71ce8a52df26e2b99063c7aa","seedreach/intelligence/scraper.py":"1a80d0c7b5857077654b897ff54fcc6b86e40076","seedreach/pipeline.py":"9ecd23691688a7eae067f0ed3866398d62d4c97e","tests/test_crawlers.py":"bea2723661f69817f3c29b7697ed4963b0173a72"},"digest":"b8e27ef12427103574a10976d0f9ff3c565bd21daf3691940435189209e198af"}
+}
