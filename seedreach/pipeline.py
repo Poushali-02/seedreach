@@ -16,7 +16,7 @@ from seedreach.enrichment.email_finder import EmailFinder, EmailResult
 from seedreach.enrichment.company_facts import CompanyFactsClient
 from seedreach.enrichment.job_boards import JobBoardChecker
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
-from seedreach.intelligence.scraper import ScrapeError, Scraper
+from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from seedreach.profile import load_profile
@@ -274,6 +274,9 @@ class Pipeline:
         try:
             with trace.timed("scrape"):
                 page = self.scraper.fetch(url)
+        except ScrapeDeferred as exc:  # not read this run (Firecrawl budget spent): retried next run, not skipped
+            self._record("INFO", domain, f"not read this run: {exc}")
+            return Result(domain, "error", f"not read this run: {exc}")
         except ScrapeError as exc:
             return self._skip(domain, url, source, f"scrape failed: {exc}")
         if kind := non_company_kind(urlparse(page.url).hostname or ""):  # redirected to a job board

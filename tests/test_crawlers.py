@@ -123,3 +123,41 @@ def test_crawler_errors_never_leak_a_key():
     with pytest.raises(CrawlError) as err:
         fc.html("https://acme.dev")
     assert "fc-secret-key" not in str(err.value)
+
+
+def test_a_spent_budget_defers_the_company_instead_of_failing_it():
+    from seedreach.intelligence.scraper import ScrapeDeferred
+
+    fc = firecrawl({"https://a.dev": (200, NO_LINKS)}, limit=1)
+    scraper = Scraper(Settings(), client=site({}), firecrawl=fc)
+    scraper.fetch("https://a.dev")
+    with pytest.raises(ScrapeDeferred, match="budget for this run is spent"):
+        scraper.fetch("https://b.dev")
+
+
+def test_the_pipeline_retries_a_deferred_company_next_run(tmp_path):
+    from types import SimpleNamespace as NS
+
+    import seedreach.pipeline as pipeline
+    from seedreach.db import Database
+    from seedreach.intelligence.scraper import ScrapeDeferred
+
+    pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+    pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), Database(tmp_path / "t.db"), False, False
+    pipe.run_id, pipe.traces, pipe.founder_pages = "run-1", [], {}
+    pipe.company_facts = NS(enabled=False, lookup=lambda d: None)
+
+    def spent(url):
+        raise ScrapeDeferred("Firecrawl budget for this run is spent (20 pages)")
+    pipe.scraper = NS(fetch=spent)
+    result = pipe.process("https://acme.dev", "hn")
+    assert result.outcome == "error" and pipe.db.status_of("acme.dev") is None  # not skipped: next run tries again
+
+
+def test_a_thin_page_upgraded_by_firecrawl_keeps_the_plain_reads_addresses():
+    thin = ("<html><head><title>Acme</title><meta name='description' content='Release tooling'></head>"
+            "<body><a href='/team'>Team</a></body></html>")
+    scraper = Scraper(Settings(), client=site({"https://acme.dev": (200, thin), "https://acme.dev/team": (200, TEAM)}),
+                      firecrawl=firecrawl({"https://acme.dev": (200, NO_LINKS)}))
+    page = scraper.fetch("https://acme.dev")
+    assert page.read_with == "firecrawl" and "ada@acme.dev" in page.mailtos  # found by the plain read's team page

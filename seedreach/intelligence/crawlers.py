@@ -28,6 +28,10 @@ class CrawlError(Exception):
     """The helper could not give a usable page (no key, budget spent, API error, or the site refused)."""
 
 
+class CrawlBudgetSpent(CrawlError):
+    """This run's paid calls are used up: try again next run, never a reason to give up on a company."""
+
+
 class Budget:
     """A per-run limit on paid calls."""
 
@@ -57,7 +61,7 @@ class Firecrawl:
         if not self.enabled:
             raise CrawlError("no FIRECRAWL_API_KEY")
         if not self.budget.take():
-            raise CrawlError(f"Firecrawl budget for this run is spent ({self.budget.limit} pages)")
+            raise CrawlBudgetSpent(f"Firecrawl budget for this run is spent ({self.budget.limit} pages)")
         try:
             resp = self.client.post(FIRECRAWL_URL, headers={"Authorization": f"Bearer {self.api_key}"},
                                     json={"url": url, "formats": ["rawHtml"]})

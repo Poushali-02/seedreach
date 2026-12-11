@@ -12,7 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from seedreach.config import Settings
-from seedreach.intelligence.crawlers import Budget, CrawlError, Firecrawl, Tavily
+from seedreach.intelligence.crawlers import Budget, CrawlBudgetSpent, CrawlError, Firecrawl, Tavily
 from seedreach.enrichment.job_boards import Board, board_urls_in, find_boards
 from seedreach.utils import domain_of, normalize_url, registered_domain
 
@@ -47,6 +47,10 @@ _FILE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js
 
 class ScrapeError(Exception):
     """The page could not be fetched or contained no usable HTML."""
+
+
+class ScrapeDeferred(ScrapeError):
+    """Not readable this run, but it may be next run (the Firecrawl budget was spent): don't skip for good."""
 
 
 @dataclass
@@ -192,6 +196,8 @@ class Scraper:
     def _crawl_html(self, url: str) -> tuple[str, str]:
         try:
             return self.firecrawl.html(url)
+        except CrawlBudgetSpent as exc:
+            raise ScrapeDeferred(str(exc)) from exc
         except CrawlError as exc:
             raise ScrapeError(str(exc)) from exc
 
@@ -205,6 +211,8 @@ class Scraper:
                 raise
             try:
                 page = self._read(url, self._crawl_html)
+            except ScrapeDeferred as spent:
+                raise ScrapeDeferred(f"{plain_error}; {spent}") from plain_error
             except ScrapeError as crawl_error:
                 raise ScrapeError(f"{plain_error}; Firecrawl: {crawl_error}") from plain_error
             page.read_with = "firecrawl"
@@ -218,6 +226,10 @@ class Scraper:
             else:
                 if len(crawled.text) > len(page.text):
                     crawled.read_with = "firecrawl"
+                    # keep what the plain read found on linked pages: addresses and job boards
+                    crawled.mailtos = _extract_emails(crawled.mailtos + page.mailtos)
+                    crawled.job_boards += [b for b in page.job_boards if b not in crawled.job_boards]
+                    crawled.careers_url = crawled.careers_url or page.careers_url
                     return crawled
         return page
 
