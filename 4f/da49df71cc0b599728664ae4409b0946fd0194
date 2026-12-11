@@ -1,0 +1,83 @@
+CHANGELOG.md
+  s_b9baf56ccf1243::t_593d84ceb17d69 8-14
+README.md
+  s_b9baf56ccf1243::t_593d84ceb17d69 534-541,544-546
+docs/ARCHITECTURE.md
+  s_b9baf56ccf1243::t_593d84ceb17d69 27
+seedreach/pipeline.py
+  s_b9baf56ccf1243::t_7a313ac5bd4003 18,66-105,161-166,168,188,211-223,226,235-241,245,248-254,346-347,366-378,391,394-395
+  s_b9baf56ccf1243::t_11676efa79d8a7 438-453,457,459-460,463,465-472,475,477-478,486,492
+tests/test_core.py
+  s_b9baf56ccf1243::t_3d0224b4a708a9 914-973
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "4fda49df71cc0b599728664ae4409b0946fd0194",
+  "branch": "feat/research-step",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:25a631650ff0960b217689c24ae1bafa245a6a5d5c074a744ff8c6ad3d474f9f",
+      "total_additions": 214,
+      "total_deletions": 40,
+      "accepted_lines": 208,
+      "overriden_lines": 17
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:25a631650ff0960b217689c24ae1bafa245a6a5d5c074a744ff8c6ad3d474f9f",
+      "stats": {
+        "total_additions": 214,
+        "total_deletions": 40,
+        "accepted_lines": 208,
+        "overriden_lines": 17,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 7,
+            "total_deletions": 0,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 10,
+            "total_deletions": 3,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "docs/ARCHITECTURE.md": {
+            "total_additions": 3,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 17
+          },
+          "seedreach/pipeline.py": {
+            "total_additions": 129,
+            "total_deletions": 31,
+            "accepted_lines": 129,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 65,
+            "total_deletions": 5,
+            "accepted_lines": 60,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"4fda49df71cc0b599728664ae4409b0946fd0194","tree":"5ca1d9979e21314a48717f21fa451472d67df314","files":{"CHANGELOG.md":"5a22e9fb2baad368fc41918112bdad5cf8624733","README.md":"74563122290e52be5f5f627bf67876705fd739a7","docs/ARCHITECTURE.md":"f6e439e428f4c722077ddaa730429d649c46c0fa","seedreach/pipeline.py":"a7649d07dfd60255a4066a545dee533aa31095dd","tests/test_core.py":"f006a504fc74fc0d61a55379655ebd0a2de5a892"},"digest":"602d95257b2dc205660cb6547d5c672e49b81838343ee95d139893da8941b5fc"}
+}
