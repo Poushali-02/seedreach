@@ -78,7 +78,9 @@ def _report(result: Result) -> None:
     to = f" -> {result.to}" if result.to else ""
     console.print(f"[{style}]{result.outcome.upper():9}[/{style}] {result.domain}{to}  [dim]{result.detail}[/dim]")
     if result.draft and "dry run" in result.detail:
-        console.print(Panel(result.draft.body, title=f"Subject: {result.draft.subject}", expand=False))
+        # the subject (and body) can come from the model: escape them so "[" isn't read as Rich markup
+        console.print(Panel(escape(result.draft.body), title=escape(f"Subject: {result.draft.subject}"),
+                            expand=False))
     if result.linkedin and result.outcome in ("drafted", "skipped") and "dry run" in result.detail:
         console.print(Panel(escape(result.linkedin.note), expand=False,
                             title=f"LinkedIn note ({len(result.linkedin.note)} characters)"))

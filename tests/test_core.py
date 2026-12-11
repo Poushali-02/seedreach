@@ -2494,3 +2494,27 @@ def test_run_and_track_send_reply_alerts_and_brief_shows_them(tmp_path: Path, mo
     assert out.exit_code == 0 and "Ada at Useshiplog replied" in out.output and len(seen) == calls
     out = runner.invoke(main.app, ["brief", "useshiplog.com", "--new"])
     assert out.exit_code == 0 and "Fresh take." in out.output
+
+
+def test_a_model_written_subject_with_brackets_prints_in_the_dry_run_preview(capsys):
+    import main
+    from seedreach.outreach.generator import EmailDraft
+    from seedreach.pipeline import Result
+
+    draft = EmailDraft(subject="Sync for [/v2] timelines", body="Hi [team],\n")
+    main._report(Result("acme.dev", "drafted", "dry run (mailto: on site)", draft, "ada@acme.dev"))
+    out = capsys.readouterr().out
+    assert "Sync for [/v2] timelines" in out and "Hi [team]," in out  # shown as written, not read as markup
+
+
+def test_eval_scores_subject_lines():
+    from evals.run_evals import subject_on_topic, subject_rule_problems
+
+    assert subject_rule_problems("Timeline sync with coding agents", "Cardboard") == []
+    assert subject_rule_problems(None, "Cardboard") == ["none usable (falls back to profile.subject)"]
+    assert "only the company name" in subject_rule_problems("Cardboard", "Cardboard")
+    assert "2 words (3 to 8 wanted)" in subject_rule_problems("Timeline sync", "Cardboard")
+    hook = "I was curious how you keep the timeline in sync when coding agents edit it."
+    assert subject_on_topic("Timeline sync with coding agents", hook, "An AI video editor.", "Cardboard") is True
+    assert subject_on_topic("Scaling payments for banks", hook, "An AI video editor.", "Cardboard") is False
+    assert subject_on_topic(None, hook, "", "Cardboard") is None
