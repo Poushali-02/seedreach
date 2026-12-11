@@ -45,3 +45,36 @@ def test_installed_package_uses_the_current_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "__file__", str(site / "seedreach" / "config.py"))
     monkeypatch.chdir(work)
     assert config.find_root() == work
+
+
+def test_vendored_into_another_project_uses_the_current_folder(monkeypatch, tmp_path):
+    # pip --target into a project that also has pyproject.toml and main.py: that project is not a seedreach clone.
+    project = tmp_path / "other"
+    (project / "seedreach").mkdir(parents=True)
+    (project / "pyproject.toml").write_text('[project]\nname = "other-app"\n', encoding="utf-8")
+    (project / "main.py").write_text("", encoding="utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.delenv("SEEDREACH_HOME", raising=False)
+    monkeypatch.setattr(config, "__file__", str(project / "seedreach" / "config.py"))
+    monkeypatch.chdir(work)
+    assert config.find_root() == work
+
+
+def test_settings_follow_seedreach_home_set_after_import(monkeypatch, tmp_path):
+    # An app imports seedreach first and points it at a folder afterwards: .env and paths come from that folder.
+    monkeypatch.setitem(config.Settings.model_config, "env_file", ".env")
+    first, second = tmp_path / "first", tmp_path / "second"
+    for folder, level in ((first, "DEBUG"), (second, "WARNING")):
+        folder.mkdir()
+        (folder / ".env").write_text(f"LOG_LEVEL={level}\n", encoding="utf-8")
+    config._settings_for.cache_clear()
+    try:
+        monkeypatch.setenv("SEEDREACH_HOME", str(first))
+        s1 = config.get_settings()
+        monkeypatch.setenv("SEEDREACH_HOME", str(second))
+        s2 = config.get_settings()
+    finally:
+        config._settings_for.cache_clear()
+    assert (s1.log_level, s1.db_path.parent) == ("DEBUG", first.resolve())
+    assert (s2.log_level, s2.db_path.parent) == ("WARNING", second.resolve())

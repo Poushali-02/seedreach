@@ -16,7 +16,6 @@ from seedreach.enrichment import email_finder
 from seedreach.enrichment.email_finder import EmailFinder
 from seedreach.intelligence.extractor import CompanyProfile
 from seedreach.intelligence.scraper import _parse
-from seedreach.config import ROOT
 from seedreach.outreach.generator import generate_email
 from seedreach.profile import ProfileError, load_profile
 from seedreach.sourcing.hacker_news import parse_job_comment
@@ -56,7 +55,8 @@ def test_db_dedupes_domain_and_email(tmp_path: Path):
 
 
 # ---- profile + generator ----------------------------------------------
-PROFILE = load_profile(ROOT / "profile.example.json")
+EXAMPLE_PROFILE = Path(__file__).resolve().parent.parent / "profile.example.json"  # the repo's, not SEEDREACH_HOME's
+PROFILE = load_profile(EXAMPLE_PROFILE)
 LONG = dataclasses.replace(PROFILE, email_style="long")
 
 
@@ -110,7 +110,7 @@ def test_profile_validation(tmp_path: Path):
     bad.write_text('{"nme": "A"}', encoding="utf-8")
     with pytest.raises(ProfileError, match="Unknown field"):
         load_profile(bad)
-    good = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
+    good = json.loads((EXAMPLE_PROFILE).read_text(encoding="utf-8"))
     bad.write_text(json.dumps({**good, "email_style": "medium"}), encoding="utf-8")
     with pytest.raises(ProfileError, match="email_style"):
         load_profile(bad)
@@ -1107,7 +1107,7 @@ def test_profile_keywords_pick_the_paragraph_whatever_the_model_says(tmp_path: P
     assert "ExampleScan" in generate_email(_company("DevTools"), PROFILE).body
     assert "ExampleCRM" in generate_email(cricket, dataclasses.replace(PROFILE, keywords={})).body
 
-    bad = json.loads((ROOT / "profile.example.json").read_text("utf-8"))
+    bad = json.loads((EXAMPLE_PROFILE).read_text("utf-8"))
     bad["keywords"] = {"Chess": ["chess"]}  # no "Chess" entry under projects
     (tmp_path / "p.json").write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(ProfileError, match="keywords"):

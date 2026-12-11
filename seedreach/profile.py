@@ -8,9 +8,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from seedreach.config import ROOT
+from seedreach.config import find_root
 
-PROFILE_PATH = ROOT / "profile.json"
 _REQUIRED = ("name", "intro", "role_pitch", "experience", "stack", "projects")
 
 
@@ -56,7 +55,8 @@ class Profile:
         return self.projects.get(self.topic_for(text) or core_domain) or self.projects["Other"]
 
 
-def load_profile(path: Path = PROFILE_PATH) -> Profile:
+def load_profile(path: Path | None = None) -> Profile:
+    path = path or find_root() / "profile.json"
     if not path.exists():
         raise ProfileError(
             f"{path.name} not found. Copy profile.example.json to profile.json and fill in your details."
