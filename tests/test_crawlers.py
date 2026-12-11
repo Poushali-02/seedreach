@@ -214,3 +214,21 @@ def test_one_tavily_search_per_site_even_when_firecrawl_rereads_it():
                       tavily=tavily([("https://acme.dev/terms", "Terms")], queries))
     scraper.fetch("https://acme.dev")
     assert len(queries) == 1
+
+
+def test_a_team_page_that_redirects_off_site_is_never_read():
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url).rstrip("/")
+        if url == "https://acme.dev":
+            return httpx.Response(200, text=HOME, headers={"content-type": "text/html"})
+        if url == "https://acme.dev/team":
+            return httpx.Response(301, headers={"location": "https://other.example/people"})
+        if url == "https://other.example/people":
+            return httpx.Response(200, text="<html><body>Bo Chen, founder. bo@other.example</body></html>",
+                                  headers={"content-type": "text/html"})
+        return httpx.Response(404)
+
+    scraper = Scraper(Settings(), client=httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True))
+    page = scraper.fetch("https://acme.dev")
+    assert "bo@other.example" not in page.mailtos and "Bo Chen" not in page.text
+    assert page.pages == ["https://acme.dev"]

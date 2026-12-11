@@ -253,6 +253,9 @@ class Scraper:
             except ScrapeError as exc:
                 log.debug("skipping extra page: %s", exc)
                 continue
+            if registered_domain(urlparse(sub_url).hostname or "") != registered_domain(page.domain):
+                log.debug("skipping extra page that left the site: %s -> %s", link, sub_url)
+                continue  # a redirect to another site: its names and addresses are not the company's
             sub, _ = _parse(sub_html, sub_url)
             page.truncated |= len(sub.text) > EXTRA_PAGE_CHARS
             extras.append(f"\n\n--- {sub_url} ---\n{_excerpt(sub.text, EXTRA_PAGE_CHARS)}")
