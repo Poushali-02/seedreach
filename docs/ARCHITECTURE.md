@@ -53,6 +53,10 @@ python main.py run --limit 5
       `billing@`, ...) are never used (`is_role_inbox`). A bare `{first}@domain` guess is recorded as
       "needs contact" instead of drafted, unless `ALLOW_GUESSED_EMAILS` is set. So is a generic inbox
       (`hello@`, `info@`) when a founder is known, unless `GENERIC_INBOX` says otherwise.
+      Only a company that passes all of this gets a subject line, from a separate small prompt that sees
+      the name, summary and hook, never the site (`seedreach/intelligence/subject.py`). Kept apart from
+      step 4 on purpose: inside it, the subject changed the stage judgement. A subject with job-ad wording,
+      over 70 characters or missing is dropped and `profile.subject` is used.
    7. Writes a plain-text draft from your `profile.json`, choosing the project paragraph that matches
       the company's domain and naming the open internship, if any (`seedreach/outreach/generator.py`).
    8. Saves it to Gmail Drafts (`seedreach/outreach/gmail_client.py`) and records it in SQLite (`seedreach/db.py`).

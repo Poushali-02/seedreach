@@ -6,6 +6,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Added
+- A subject line for each company: a few words about their product or the engineering question in the hook
+  (for example "Timeline sync with coding agents"), never job-ad wording. It comes from a separate small
+  prompt that sees only the name, summary and hook, and runs only for a company with a trusted address, so
+  it can't change any skip (inside the extraction prompt it made the model call more startups large). A
+  subject that mentions an internship, job or role, runs over 70 characters or is missing is dropped, and
+  `profile.subject` is used instead. The evals score it.
 - Optional crawlers next to the scraper, each off without a key and capped per run. **Firecrawl**
   (`FIRECRAWL_API_KEY`) reads a site the plain scraper couldn't (blocked, or built by JavaScript) through the
   same parser, and never uses a page the site still refused. **Tavily** (`TAVILY_API_KEY`) finds a company's
