@@ -279,6 +279,10 @@ class Pipeline:
         if kind := non_company_kind(urlparse(page.url).hostname or ""):  # redirected to a job board
             return self._skip(domain, url, source, _not_company_site(kind))
         trace.pages, trace.text_chars, trace.truncated = len(page.pages), len(page.text), page.truncated
+        if page.read_with != "scraper":  # recorded so the outcomes eval can tell what the paid helpers bought
+            self._record("INFO", domain, f"site read with {page.read_with}")
+        if page.searched_pages:
+            self._record("INFO", domain, f"pages found by Tavily: {', '.join(page.searched_pages)}")
 
         try:
             with trace.timed("extract"):

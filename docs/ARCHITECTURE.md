@@ -29,7 +29,12 @@ python main.py run --limit 5
       before counts as a `duplicate` and is never contacted twice.
    2. With an Apollo key, looks up the company's headcount and skips it if it's over `MAX_EMPLOYEES`,
       before any scraping or LLM call (`seedreach/enrichment/company_facts.py`). Unknown companies are kept.
-   3. Scrapes the homepage plus up to two About or Team pages (`seedreach/intelligence/scraper.py`).
+   3. Scrapes the homepage plus up to three Team, About or Contact pages (`seedreach/intelligence/scraper.py`).
+      Optional paid helpers (`seedreach/intelligence/crawlers.py`), each off without a key and capped per run:
+      Firecrawl reads the site when the plain scraper failed or got almost no text (blocked, or built by
+      JavaScript), through the same parser, and a page the site still refuses is never used; Tavily searches
+      the company's own site for a team or about page when the homepage links none, ranked by the same rules
+      as homepage links. Both are recorded in the event log.
    4. Asks the LLM for a structured `CompanyProfile`: name, summary, domain, founder name, what the
       company sells and a one-line technical opener (`seedreach/intelligence/extractor.py`). The output is
       validated with Pydantic and retried once if invalid. A news article or job posting is skipped, and

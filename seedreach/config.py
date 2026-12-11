@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-haiku-5-5"
     apollo_api_key: str = ""
+    # Optional crawlers, each off without a key. Firecrawl reads a site the plain scraper couldn't (blocked,
+    # or built by JavaScript); Tavily finds a company's own team/about page when the homepage links none.
+    # The limits are per run, so the free tiers (about 1,000 credits a month each) last.
+    firecrawl_api_key: str = ""
+    firecrawl_pages_per_run: int = 20
+    tavily_api_key: str = ""
+    tavily_searches_per_run: int = 10
     # With an Apollo key: skip companies Apollo says have more than this many employees (before scraping,
     # so they cost no LLM call). Companies Apollo knows nothing about are kept. 0 turns the check off.
     max_employees: int = 100

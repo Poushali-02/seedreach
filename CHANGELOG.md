@@ -6,6 +6,11 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Added
+- Optional crawlers next to the scraper, each off without a key and capped per run. **Firecrawl**
+  (`FIRECRAWL_API_KEY`) reads a site the plain scraper couldn't (blocked, or built by JavaScript) through the
+  same parser, and never uses a page the site still refused. **Tavily** (`TAVILY_API_KEY`) finds a company's
+  own team or about page when its homepage links none; results from other sites are dropped, so founder names
+  still come only from the company's site. A readable site with a team link uses neither.
 - Research without drafting, for programs that write the message themselves: `Pipeline.find(url)` and
   `Pipeline.find_leads(limit, source)` return a `Finding` (company, summary, hook, founder, the address and
   how far to trust it, open role, size, LinkedIn note) with the same checks as `run`, and draft nothing.
