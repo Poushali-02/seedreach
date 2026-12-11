@@ -1,0 +1,68 @@
+evals/run_evals.py
+  s_b9baf56ccf1243::t_42237ab1e2eeda 31-34,86-114,133-137,181-187,256-258,270
+  s_b9baf56ccf1243::t_91845e258ccb23 271
+  s_b9baf56ccf1243::t_ed0b875072c354 285-286
+main.py
+  s_b9baf56ccf1243::t_fdf6ac67de7e2a 81-83
+tests/test_core.py
+  s_b9baf56ccf1243::t_52d95cd41c4db6 2497-2520
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "897e16dd717286c78d94c6e2d2bd5bdce26a5257",
+  "branch": "feat/subject-line",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:f03b43963fc4b5552e6bf16469dc7fc91de87208122ddb61dbf1390f96c385c1",
+      "total_additions": 82,
+      "total_deletions": 5,
+      "accepted_lines": 79,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:f03b43963fc4b5552e6bf16469dc7fc91de87208122ddb61dbf1390f96c385c1",
+      "stats": {
+        "total_additions": 82,
+        "total_deletions": 5,
+        "accepted_lines": 79,
+        "overriden_lines": 0,
+        "files": {
+          "evals/run_evals.py": {
+            "total_additions": 55,
+            "total_deletions": 4,
+            "accepted_lines": 52,
+            "overriden_lines": 0
+          },
+          "main.py": {
+            "total_additions": 3,
+            "total_deletions": 1,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 24,
+            "total_deletions": 0,
+            "accepted_lines": 24,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"897e16dd717286c78d94c6e2d2bd5bdce26a5257","tree":"dbd88e89739ad0ea1776a9b05f8534dcddf9959c","files":{"evals/run_evals.py":"811f5caae742a990bdcdd4101bdbc16d202f841d","main.py":"bd1b516a746354e90493b8442b1fdc0f7588fc4c","tests/test_core.py":"bbf4237912b34eca6efa564fef4e8b1c10a72192"},"digest":"265a7a3cd629dc19fb9e4acc1a4e3745ae125a2ad5b67f118a4a56f5cf2da4b1"}
+}
