@@ -49,7 +49,7 @@ def test_rates_count_sent_and_delivered_mail_only(tmp_path: Path):
     on_site = a["by"]["address"]["on site"]
     assert (on_site["delivered"], on_site["replied"]) == (2, 1)
     assert a["by"]["address"]["guess"]["bounced"] == 1
-    assert a["by"]["greeting"]["named founder"]["drafted"] == 2
+    assert a["by"]["founder name known"]["yes"]["drafted"] == 2
     assert a["skip_reasons"] == {"needs contact: guessed address": 1, "no address found": 1}
     text = report(a)
     assert "bounce rate  33% (1/3)" in text and "(few)" in text and "Replied: a.dev (on site, hn)" in text

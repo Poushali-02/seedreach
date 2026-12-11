@@ -96,7 +96,8 @@ def analyse(db: Path) -> dict[str, Any]:
     by = {
         "address": _group(drafted, lambda r: _confidence(r["email_source"])),
         "lead source": _group(drafted, lambda r: r["source"]),
-        "greeting": _group(drafted, lambda r: "named founder" if r["founder_name"] else "team greeting"),
+        # the database keeps the founder's name, not the greeting: a last name alone still gets "Hi <Company> team"
+        "founder name known": _group(drafted, lambda r: "yes" if r["founder_name"] else "no (team greeting)"),
         # updated_at is when it was drafted (created_at is when it was queued; a stage change leaves both alone)
         "month drafted": dict(sorted(_group(drafted, lambda r: (r["updated_at"] or "")[:7]).items())),
     }

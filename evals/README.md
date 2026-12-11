@@ -76,7 +76,8 @@ It reads the stages the tracker (`track`) recorded and reports:
 
 - **Bounce rate** (of emails that left the mailbox) and **reply rate** (of emails that were delivered),
   overall and split by **where the address came from** (on site, pattern from site, guess, generic inbox),
-  **lead source**, **greeting** (a named founder or the team) and **month drafted**.
+  **lead source**, whether a **founder name was known** and **month drafted**. (The database keeps the
+  name, not the greeting: a founder's last name alone still gets the team greeting.)
 - **Where companies are lost**: skip reasons grouped and counted, which shows the stage worth improving next.
 
 Run it on the runner's database for the full history (copy it from the runner's `state` branch first). Rates
