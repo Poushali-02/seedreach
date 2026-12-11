@@ -19,7 +19,8 @@ class Trace:
     text_chars: int = 0
     truncated: bool = False  # text was cut, so a team page may have been lost
     model: str = ""
-    llm_calls: int = 0  # more than 1 means the model's output had to be retried
+    llm_calls: int = 0  # every LLM call for this company (extraction, the subject, and any retries)
+    retried: bool = False  # a prompt's output had to be asked for again
     input_tokens: int = 0
     output_tokens: int = 0
     founder_in_text: Optional[bool] = None  # None when no founder was named

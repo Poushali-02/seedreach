@@ -173,15 +173,18 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
     return EmailDraft(subject=reply_subject, body=body)
 
 
-def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str] = None) -> EmailDraft:
-    """`role`: an open internship read from the company's job board, named in the draft when given."""
+def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str] = None,
+                   subject: Optional[str] = None) -> EmailDraft:
+    """`role`: an open internship read from the company's job board, named in the draft when given.
+    `subject`: this company's own subject line (seedreach.intelligence.subject); else profile.subject."""
     name = display_name(company.company_name)
     first = strip_markdown(company.founder_first_name) if company.founder_first_name else ""
     greeting = f"Hi {first}," if first else f"Hi {name} team,"
     style = _long if profile.email_style == "long" else _short
     sections = style(company, profile, name, greeting, _role_line(role))
     body = "\n\n".join(s for s in sections if s) + "\n"
-    subject = profile.subject.replace("{company}", name)
+    # this company's own subject when there is a usable one, else the profile's fixed one
+    subject = subject or profile.subject.replace("{company}", name)
     _assert_plain_text(body)
     _assert_plain_text(subject)
     return EmailDraft(subject=subject, body=body)
