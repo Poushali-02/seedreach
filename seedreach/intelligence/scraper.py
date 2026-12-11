@@ -12,7 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from seedreach.config import Settings
-from seedreach.intelligence.crawlers import Budget, CrawlBudgetSpent, CrawlError, Firecrawl, Tavily
+from seedreach.intelligence.crawlers import Budget, CrawlBudgetSpent, CrawlError, CrawlUnavailable, Firecrawl, Tavily
 from seedreach.enrichment.job_boards import Board, board_urls_in, find_boards
 from seedreach.utils import domain_of, normalize_url, registered_domain
 
@@ -160,6 +160,7 @@ class Scraper:
         # optional helpers, off without a key; the budgets are per Scraper, which is one per run
         self.firecrawl = firecrawl or Firecrawl(settings.firecrawl_api_key, Budget(settings.firecrawl_pages_per_run))
         self.tavily = tavily or Tavily(settings.tavily_api_key, Budget(settings.tavily_searches_per_run))
+        self._searched: dict[str, list[tuple[str, str]]] = {}  # domain -> Tavily results, so one search per site
         self.client = client or httpx.Client(
             timeout=settings.http_timeout,
             follow_redirects=True,
@@ -196,7 +197,7 @@ class Scraper:
     def _crawl_html(self, url: str) -> tuple[str, str]:
         try:
             return self.firecrawl.html(url)
-        except CrawlBudgetSpent as exc:
+        except (CrawlBudgetSpent, CrawlUnavailable) as exc:  # nothing wrong with the site: try again next run
             raise ScrapeDeferred(str(exc)) from exc
         except CrawlError as exc:
             raise ScrapeError(str(exc)) from exc
@@ -237,7 +238,9 @@ class Scraper:
         html, final_url = get_html(url)
         page, extra_links = _parse(html, final_url)
         if not extra_links and self.tavily.enabled:  # no team/about link on the homepage: look on the site
-            extra_links = _rank_found(self.tavily.site_pages(page.domain), final_url)
+            if page.domain not in self._searched:  # the plain read and a Firecrawl read share one search
+                self._searched[page.domain] = self.tavily.site_pages(page.domain)
+            extra_links = _rank_found(self._searched[page.domain], final_url)
             page.searched_pages = list(extra_links)
         page.pages = [final_url]
 

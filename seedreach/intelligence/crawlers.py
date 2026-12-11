@@ -32,6 +32,11 @@ class CrawlBudgetSpent(CrawlError):
     """This run's paid calls are used up: try again next run, never a reason to give up on a company."""
 
 
+class CrawlUnavailable(CrawlError):
+    """Firecrawl itself is unreachable, rate-limited, out of credits or misconfigured: says nothing about the
+    site, so the company is tried again next run instead of being skipped."""
+
+
 class Budget:
     """A per-run limit on paid calls."""
 
@@ -66,9 +71,11 @@ class Firecrawl:
             resp = self.client.post(FIRECRAWL_URL, headers={"Authorization": f"Bearer {self.api_key}"},
                                     json={"url": url, "formats": ["rawHtml"]})
             body: dict[str, Any] = resp.json()
-        except (httpx.HTTPError, ValueError) as exc:
-            raise CrawlError(f"Firecrawl request failed for {url}: {exc}") from exc
-        if resp.status_code >= 400 or not body.get("success"):
+        except (httpx.HTTPError, ValueError) as exc:  # network trouble or a garbled reply: Firecrawl's side
+            raise CrawlUnavailable(f"Firecrawl request failed for {url}: {type(exc).__name__}") from exc
+        if resp.status_code in (401, 402, 403, 408, 429) or resp.status_code >= 500:  # key, credits, limits, outage
+            raise CrawlUnavailable(f"Firecrawl unavailable (HTTP {resp.status_code}) for {url}")
+        if resp.status_code >= 400 or not body.get("success"):  # Firecrawl worked; the site can't be read
             raise CrawlError(f"Firecrawl could not read {url}: {body.get('code') or resp.status_code}")
         data = body.get("data") or {}
         meta = data.get("metadata") or {}

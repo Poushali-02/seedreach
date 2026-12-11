@@ -184,3 +184,33 @@ def test_a_budget_that_runs_out_mid_company_defers_the_whole_company():
     scraper = Scraper(Settings(), client=site({"https://acme.dev": (403, "blocked")}), firecrawl=fc)
     with pytest.raises(ScrapeDeferred):
         scraper.fetch("https://acme.dev")
+
+
+@pytest.mark.parametrize("status", [429, 500, 503, 402, 401])
+def test_firecrawl_outages_and_limits_defer_instead_of_skipping(status):
+    from seedreach.intelligence.scraper import ScrapeDeferred
+
+    fc = Firecrawl("fc-test", Budget(5),
+                   client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(status, json={}))))
+    scraper = Scraper(Settings(), client=site({"https://acme.dev": (403, "blocked")}), firecrawl=fc)
+    with pytest.raises(ScrapeDeferred):
+        scraper.fetch("https://acme.dev")
+
+
+def test_a_site_firecrawl_reached_but_could_not_read_is_still_skipped():
+    from seedreach.intelligence.scraper import ScrapeDeferred
+
+    scraper = Scraper(Settings(), client=site({"https://gone.dev": (403, "x")}), firecrawl=firecrawl({}))
+    with pytest.raises(ScrapeError) as err:
+        scraper.fetch("https://gone.dev")  # DNS failure reported by Firecrawl: the site, not Firecrawl
+    assert not isinstance(err.value, ScrapeDeferred)
+
+
+def test_one_tavily_search_per_site_even_when_firecrawl_rereads_it():
+    queries: list = []
+    thin = "<html><head><title>Acme</title><meta name='description' content='Release tooling'></head><body></body></html>"
+    scraper = Scraper(Settings(), client=site({"https://acme.dev": (200, thin)}),
+                      firecrawl=firecrawl({"https://acme.dev": (200, NO_LINKS)}),
+                      tavily=tavily([("https://acme.dev/terms", "Terms")], queries))
+    scraper.fetch("https://acme.dev")
+    assert len(queries) == 1
