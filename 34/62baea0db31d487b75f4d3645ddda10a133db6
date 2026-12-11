@@ -1,0 +1,58 @@
+evals/outcomes.py
+  s_b9baf56ccf1243::t_c33d54e96e6e3a 23-33,78-81,85-86,98-99,103-104,108,122-123
+tests/test_outcomes.py
+  s_b9baf56ccf1243::t_c33d54e96e6e3a 63-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "3462baea0db31d487b75f4d3645ddda10a133db6",
+  "branch": "feat/outcome-evals",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4b300d0e44a51216caf07bf6a9a5e73454443d3fda548f16bc067cc166f82b0e",
+      "total_additions": 54,
+      "total_deletions": 10,
+      "accepted_lines": 54,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4b300d0e44a51216caf07bf6a9a5e73454443d3fda548f16bc067cc166f82b0e",
+      "stats": {
+        "total_additions": 54,
+        "total_deletions": 10,
+        "accepted_lines": 54,
+        "overriden_lines": 0,
+        "files": {
+          "evals/outcomes.py": {
+            "total_additions": 24,
+            "total_deletions": 10,
+            "accepted_lines": 24,
+            "overriden_lines": 0
+          },
+          "tests/test_outcomes.py": {
+            "total_additions": 30,
+            "total_deletions": 0,
+            "accepted_lines": 30,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"3462baea0db31d487b75f4d3645ddda10a133db6","tree":"2a4a122cf124e9dd82316aab9a573aa8a9603d3d","files":{"evals/outcomes.py":"89494abb8b33a012495b95ea012fce6f93c137fa","tests/test_outcomes.py":"f890e42ae0e964c789477edf591093cde7b58ec9"},"digest":"fd3dac78c5e79ee8d85d7a26002209668a9421f31dfa7f5fda04c138b9428dd1"}
+}
