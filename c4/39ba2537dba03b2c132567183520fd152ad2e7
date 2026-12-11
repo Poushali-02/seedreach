@@ -1,0 +1,76 @@
+evals/run_evals.py
+  s_b9baf56ccf1243::t_bc7d415b42ec42 133-135,169,184-189,258-259
+tests/test_core.py
+  s_b9baf56ccf1243::t_bc7d415b42ec42 2521-2533
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "c439ba2537dba03b2c132567183520fd152ad2e7",
+  "branch": "feat/subject-line",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:2e58f09bc7b4a75011bd4fe79286a4aa294c20e771204a7e0a90299928893fc9",
+      "total_additions": 241,
+      "total_deletions": 10,
+      "accepted_lines": 25,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:2e58f09bc7b4a75011bd4fe79286a4aa294c20e771204a7e0a90299928893fc9",
+      "stats": {
+        "total_additions": 241,
+        "total_deletions": 10,
+        "accepted_lines": 25,
+        "overriden_lines": 0,
+        "files": {
+          "evals/README.md": {
+            "total_additions": 18,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "evals/outcomes.py": {
+            "total_additions": 136,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "evals/run_evals.py": {
+            "total_additions": 12,
+            "total_deletions": 10,
+            "accepted_lines": 12,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 13,
+            "total_deletions": 0,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "tests/test_outcomes.py": {
+            "total_additions": 62,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"c439ba2537dba03b2c132567183520fd152ad2e7","tree":"b2d59d58f918843ace787fccedf64bfdb90eaea0","files":{"evals/run_evals.py":"61242cd4df70ab6c05a5aa5a8bd328ca79813473","tests/test_core.py":"438a6ae6151b1f16ff952760750a94baa33ee3f8"},"digest":"d374539e083f95f1343b7d543d0d3bc77b4e482d36580c7098f8328cfc7c066d"}
+}
