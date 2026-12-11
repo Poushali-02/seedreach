@@ -25,8 +25,8 @@ from email.header import decode_header, make_header
 from email.utils import parseaddr
 from typing import Optional, Protocol
 
-from src.db import Database
-from src.outreach.gmail_client import header_date
+from seedreach.db import Database
+from seedreach.outreach.gmail_client import header_date
 
 log = logging.getLogger(__name__)
 

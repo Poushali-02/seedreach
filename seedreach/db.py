@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator, Optional
 
-from src.trace import Trace
+from seedreach.trace import Trace
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS companies (

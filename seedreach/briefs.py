@@ -24,11 +24,11 @@ from typing import Callable, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from src.db import Database
-from src.intelligence.extractor import Extractor
-from src.intelligence.scraper import Scraper
-from src.profile import Profile
-from src.utils import display_name, strip_markdown
+from seedreach.db import Database
+from seedreach.intelligence.extractor import Extractor
+from seedreach.intelligence.scraper import Scraper
+from seedreach.profile import Profile
+from seedreach.utils import display_name, strip_markdown
 
 log = logging.getLogger(__name__)
 

@@ -21,7 +21,7 @@ import dns.exception
 import dns.resolver
 import httpx
 
-from src.config import Settings
+from seedreach.config import Settings
 
 log = logging.getLogger(__name__)
 

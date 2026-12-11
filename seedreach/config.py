@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -9,7 +10,24 @@ from typing import Literal
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parent.parent
+
+
+def find_root() -> Path:
+    """The folder that holds .env, profile.json, credentials.json and the database.
+
+    SEEDREACH_HOME wins when set. In a source checkout it is the checkout itself, as before. When seedreach
+    is installed as a package (for example by another project), it is the current folder.
+    """
+    home = os.environ.get("SEEDREACH_HOME")
+    if home:
+        return Path(home).expanduser().resolve()
+    checkout = Path(__file__).resolve().parent.parent
+    if (checkout / "pyproject.toml").is_file() and (checkout / "main.py").is_file():
+        return checkout
+    return Path.cwd()
+
+
+ROOT = find_root()
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

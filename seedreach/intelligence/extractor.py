@@ -14,9 +14,9 @@ from typing import Any, Literal, Optional, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError, field_validator
 
-from src.config import Settings
-from src.intelligence.scraper import ScrapedPage
-from src.utils import strip_markdown
+from seedreach.config import Settings
+from seedreach.intelligence.scraper import ScrapedPage
+from seedreach.utils import strip_markdown
 
 log = logging.getLogger(__name__)
 

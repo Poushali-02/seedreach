@@ -7,7 +7,7 @@ else, and a personal setting such as PREFER_REGIONS can't change what a test exp
 
 import pytest
 
-from src.config import Settings
+from seedreach.config import Settings
 
 
 @pytest.fixture(autouse=True)

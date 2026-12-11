@@ -10,26 +10,26 @@ from urllib.parse import urlparse
 
 import httpx
 
-from src.config import Settings
-from src.db import Database
-from src.enrichment.email_finder import EmailFinder, EmailResult
-from src.enrichment.company_facts import CompanyFactsClient
-from src.enrichment.job_boards import JobBoardChecker
-from src.intelligence.extractor import ExtractionError, Extractor, clearly_not_software
-from src.intelligence.scraper import ScrapeError, Scraper
-from src.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
-from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
-from src.profile import load_profile
-from src.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
-from src.sourcing.hacker_news import HackerNewsProvider
-from src.sourcing.job_alerts import AlertJob, gmail_query, jobs_in
-from src.sourcing.launch_hn import LaunchHNProvider
-from src.sourcing.product_hunt import ProductHuntProvider
-from src.sourcing.yc_directory import YCDirectoryProvider, yc_founders
-from src.trace import Trace, name_in_text
-from src.followups import FollowUp, draft_followups
-from src.tracker import Change, update_stages
-from src.utils import domain_of, non_company_kind, normalize_url
+from seedreach.config import Settings
+from seedreach.db import Database
+from seedreach.enrichment.email_finder import EmailFinder, EmailResult
+from seedreach.enrichment.company_facts import CompanyFactsClient
+from seedreach.enrichment.job_boards import JobBoardChecker
+from seedreach.intelligence.extractor import ExtractionError, Extractor, clearly_not_software
+from seedreach.intelligence.scraper import ScrapeError, Scraper
+from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
+from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
+from seedreach.profile import load_profile
+from seedreach.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
+from seedreach.sourcing.hacker_news import HackerNewsProvider
+from seedreach.sourcing.job_alerts import AlertJob, gmail_query, jobs_in
+from seedreach.sourcing.launch_hn import LaunchHNProvider
+from seedreach.sourcing.product_hunt import ProductHuntProvider
+from seedreach.sourcing.yc_directory import YCDirectoryProvider, yc_founders
+from seedreach.trace import Trace, name_in_text
+from seedreach.followups import FollowUp, draft_followups
+from seedreach.tracker import Change, update_stages
+from seedreach.utils import domain_of, non_company_kind, normalize_url
 
 log = logging.getLogger(__name__)
 

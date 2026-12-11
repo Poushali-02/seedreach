@@ -29,20 +29,20 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from src.briefs import CompanyBrief, ReplyBrief, Tools, deliver_replies, write_brief
-from src.config import get_settings
-from src.db import STAGES, Database
-from src.digest import build_digest
-from src.intelligence.extractor import ExtractionError, Extractor
-from src.intelligence.scraper import ScrapeError, Scraper
-from src.notify import build_summary, configured, send_summary
-from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
-from src.pipeline import Pipeline, Result
-from src.trace import Trace
-from src.followups import FollowUp, draft_followups
-from src.profile import ProfileError, load_profile
-from src.tracker import Change, update_stages
-from src.utils import domain_of, linkedin_people_search, normalize_url
+from seedreach.briefs import CompanyBrief, ReplyBrief, Tools, deliver_replies, write_brief
+from seedreach.config import get_settings
+from seedreach.db import STAGES, Database
+from seedreach.digest import build_digest
+from seedreach.intelligence.extractor import ExtractionError, Extractor
+from seedreach.intelligence.scraper import ScrapeError, Scraper
+from seedreach.notify import build_summary, configured, send_summary
+from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
+from seedreach.pipeline import Pipeline, Result
+from seedreach.trace import Trace
+from seedreach.followups import FollowUp, draft_followups
+from seedreach.profile import ProfileError, load_profile
+from seedreach.tracker import Change, update_stages
+from seedreach.utils import domain_of, linkedin_people_search, normalize_url
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Cold-outreach drafts for early-stage startups.")
 console = Console()

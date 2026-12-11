@@ -11,8 +11,8 @@ from pathlib import Path
 
 import httpx
 
-from src.enrichment.job_boards import Board, BoardCheck, JobBoardChecker, Role, find_boards
-from src.intelligence.scraper import _parse
+from seedreach.enrichment.job_boards import Board, BoardCheck, JobBoardChecker, Role, find_boards
+from seedreach.intelligence.scraper import _parse
 
 FIXTURES = Path(__file__).parent / "fixtures" / "job_boards"
 API_FILES = {
@@ -136,7 +136,7 @@ def test_unreadable_boards_are_reported_never_raised():
 
 def test_roles_keep_the_date_each_board_says_they_were_first_posted():
     from datetime import date
-    from src.enrichment.job_boards import _roles_from
+    from seedreach.enrichment.job_boards import _roles_from
 
     # field names and formats as the live APIs returned them on 2026-11-13
     greenhouse = {"jobs": [{"title": "Software Engineering Intern", "absolute_url": "g",

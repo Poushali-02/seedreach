@@ -10,9 +10,9 @@ import feedparser
 import httpx
 from bs4 import BeautifulSoup
 
-from src.config import Settings
-from src.sourcing.base import BaseSourcingProvider, Lead
-from src.utils import strip_markdown
+from seedreach.config import Settings
+from seedreach.sourcing.base import BaseSourcingProvider, Lead
+from seedreach.utils import strip_markdown
 
 log = logging.getLogger(__name__)
 

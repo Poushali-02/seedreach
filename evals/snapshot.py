@@ -18,10 +18,10 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from src.config import ROOT, get_settings
-from src.intelligence.extractor import ExtractionError, Extractor
-from src.intelligence.scraper import ScrapedPage, ScrapeError, Scraper
-from src.utils import domain_of
+from seedreach.config import ROOT, get_settings
+from seedreach.intelligence.extractor import ExtractionError, Extractor
+from seedreach.intelligence.scraper import ScrapedPage, ScrapeError, Scraper
+from seedreach.utils import domain_of
 
 DATA = ROOT / "evals" / "data"
 LABEL_FIELDS = (

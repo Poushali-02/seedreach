@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Protocol
 
-from src.db import Database
-from src.outreach.generator import EmailDraft, generate_followup
-from src.outreach.gmail_client import SentMessage
-from src.profile import Profile
-from src.tracker import _day_before
+from seedreach.db import Database
+from seedreach.outreach.generator import EmailDraft, generate_followup
+from seedreach.outreach.gmail_client import SentMessage
+from seedreach.profile import Profile
+from seedreach.tracker import _day_before
 
 log = logging.getLogger(__name__)
 

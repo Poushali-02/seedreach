@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from src.config import ROOT
+from seedreach.config import ROOT
 
 PROFILE_PATH = ROOT / "profile.json"
 _REQUIRED = ("name", "intro", "role_pitch", "experience", "stack", "projects")

@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Iterable, Sequence
 
-from src.utils import linkedin_people_search
+from seedreach.utils import linkedin_people_search
 
 if TYPE_CHECKING:  # pragma: no cover
-    from src.pipeline import Result
-    from src.sourcing.job_alerts import AlertJob
+    from seedreach.pipeline import Result
+    from seedreach.sourcing.job_alerts import AlertJob
 
 
 def _name(r: "Result") -> str:

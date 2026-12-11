@@ -19,7 +19,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
-from src.enrichment.job_boards import _INTERN
+from seedreach.enrichment.job_boards import _INTERN
 
 log = logging.getLogger(__name__)
 

@@ -15,9 +15,9 @@ from typing import Any, Iterator, Optional
 
 import httpx
 
-from src.config import Settings
-from src.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
-from src.utils import strip_markdown
+from seedreach.config import Settings
+from seedreach.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
+from seedreach.utils import strip_markdown
 
 log = logging.getLogger(__name__)
 

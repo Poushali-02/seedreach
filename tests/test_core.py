@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-import src.outreach.gmail_client as gmail_client
-from src.config import Settings
-from src.db import Database
-from src.enrichment import email_finder
-from src.enrichment.email_finder import EmailFinder
-from src.intelligence.extractor import CompanyProfile
-from src.intelligence.scraper import _parse
-from src.config import ROOT
-from src.outreach.generator import generate_email
-from src.profile import ProfileError, load_profile
-from src.sourcing.hacker_news import parse_job_comment
-from src.utils import domain_of, normalize_url
+import seedreach.outreach.gmail_client as gmail_client
+from seedreach.config import Settings
+from seedreach.db import Database
+from seedreach.enrichment import email_finder
+from seedreach.enrichment.email_finder import EmailFinder
+from seedreach.intelligence.extractor import CompanyProfile
+from seedreach.intelligence.scraper import _parse
+from seedreach.config import ROOT
+from seedreach.outreach.generator import generate_email
+from seedreach.profile import ProfileError, load_profile
+from seedreach.sourcing.hacker_news import parse_job_comment
+from seedreach.utils import domain_of, normalize_url
 
 
 def _company(domain: str, **kw) -> CompanyProfile:
@@ -88,7 +88,7 @@ def test_generator_greeting_and_empty_optional_fields():
 
 
 def test_short_email_is_short_with_one_project_and_one_ask():
-    from src.outreach.generator import DEFAULT_ASK, _first_sentence
+    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence
 
     body = generate_email(_company("DevTools"), PROFILE).body
     assert len(body.split()) <= 130 and body.count("\n\n") == 5  # 6 sections
@@ -126,7 +126,7 @@ def _finder() -> EmailFinder:
 
 
 def test_a_site_cannot_add_recipients_through_a_mailto():
-    from src.intelligence.scraper import _parse
+    from seedreach.intelligence.scraper import _parse
 
     html = """<a href="mailto:evil@attacker.example,hello@acme.com">mail</a>
     <a href="mailto:ada%40acme.com?subject=hi">Ada</a><a href="mailto:bob@acme.com;%20eve@acme.com">two</a>
@@ -214,7 +214,7 @@ def test_scraper_ranks_team_pages_first_and_skips_noise():
 
 
 def test_scraper_keeps_extra_pages_when_the_first_page_is_long():
-    from src.intelligence import scraper as sc
+    from seedreach.intelligence import scraper as sc
 
     pages = {
         "https://shiplog.io": f"<p>{'feature ' * 4000}</p><a href='/team'>Team</a>",
@@ -233,7 +233,7 @@ def test_scraper_keeps_extra_pages_when_the_first_page_is_long():
 
 
 def test_scraper_excerpt_keeps_the_founder_section_of_a_long_page():
-    from src.intelligence.scraper import _excerpt
+    from seedreach.intelligence.scraper import _excerpt
 
     text = "product " * 1000 + "Ada Lovelace, Co-founder"
     assert "Co-founder" in _excerpt(text, 3000) and len(_excerpt(text, 3000)) <= 3000
@@ -271,14 +271,14 @@ GOOD = {
 
 
 def _page():
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.intelligence.scraper import ScrapedPage
     return ScrapedPage(url="https://x.com", domain="x.com", text="hello")
 
 
 def test_extractor_gemini_retries_bad_json_then_validates():
     import json
     from types import SimpleNamespace as NS
-    from src.intelligence.extractor import Extractor
+    from seedreach.intelligence.extractor import Extractor
 
     replies = iter([NS(text="not json"), NS(text=json.dumps(GOOD))])
 
@@ -298,8 +298,8 @@ def test_extractor_gemini_retries_a_timeout_and_reports_a_lasting_one(monkeypatc
     import json
     import httpx
     from types import SimpleNamespace as NS
-    import src.intelligence.extractor as extractor
-    from src.intelligence.extractor import ExtractionError, Extractor
+    import seedreach.intelligence.extractor as extractor
+    from seedreach.intelligence.extractor import ExtractionError, Extractor
 
     monkeypatch.setattr(extractor.time, "sleep", lambda s: None)
     replies = iter([httpx.ReadTimeout("slow"), NS(text=json.dumps(GOOD))])
@@ -323,7 +323,7 @@ def test_extractor_gemini_retries_a_timeout_and_reports_a_lasting_one(monkeypatc
 
 def test_extractor_anthropic_tool_call():
     from types import SimpleNamespace as NS
-    from src.intelligence.extractor import Extractor
+    from seedreach.intelligence.extractor import Extractor
 
     client = NS(messages=NS(create=lambda **kw: NS(content=[NS(type="tool_use", input=GOOD)])))
     c = Extractor(Settings(llm_provider="anthropic"), client=client).extract(_page())
@@ -331,7 +331,7 @@ def test_extractor_anthropic_tool_call():
 
 
 def test_extractor_requires_key_for_chosen_provider():
-    from src.intelligence.extractor import Extractor, ExtractionError
+    from seedreach.intelligence.extractor import Extractor, ExtractionError
     with pytest.raises(ExtractionError, match="GEMINI_API_KEY"):
         Extractor(Settings(llm_provider="gemini", gemini_api_key=""))
     with pytest.raises(ExtractionError, match="ANTHROPIC_API_KEY"):
@@ -346,8 +346,8 @@ def test_gmail_headless_never_opens_browser(tmp_path: Path):
 
 def test_run_reads_past_known_leads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A growing database must not stall runs: known companies are skipped for free."""
-    import src.pipeline as pipeline
-    from src.sourcing.base import BaseSourcingProvider, Lead
+    import seedreach.pipeline as pipeline
+    from seedreach.sourcing.base import BaseSourcingProvider, Lead
 
     db = Database(tmp_path / "t.db")
     for i in range(30):
@@ -386,7 +386,7 @@ class _FakeResponse:
 
 
 def test_yc_selects_small_active_hiring_remote_first():
-    from src.sourcing.yc_directory import select_companies
+    from seedreach.sourcing.yc_directory import select_companies
 
     base = {"status": "Active", "isHiring": True, "stage": "Early", "regions": [], "launched_at": 1}
     companies = [
@@ -403,7 +403,7 @@ def test_yc_selects_small_active_hiring_remote_first():
 
 
 def test_yc_regions_match_whole_names_case_insensitively():
-    from src.sourcing.yc_directory import parse_regions, select_companies
+    from seedreach.sourcing.yc_directory import parse_regions, select_companies
 
     assert parse_regions(" India , Remote,,") == {"india", "remote"}
     assert parse_regions("") == set()
@@ -426,7 +426,7 @@ def test_yc_regions_match_whole_names_case_insensitively():
 
 
 def test_yc_provider_filters_by_region_and_warns_on_unknown_names(caplog):
-    from src.sourcing.yc_directory import YCDirectoryProvider
+    from seedreach.sourcing.yc_directory import YCDirectoryProvider
 
     base = {"status": "Active", "isHiring": True, "team_size": 4}
     data = [
@@ -443,7 +443,7 @@ def test_yc_provider_filters_by_region_and_warns_on_unknown_names(caplog):
 
 def test_yc_provider_yields_leads_and_tolerates_outages():
     import httpx
-    from src.sourcing.yc_directory import YCDirectoryProvider
+    from seedreach.sourcing.yc_directory import YCDirectoryProvider
 
     data = [{"name": "Acme", "website": "https://acme.dev", "status": "Active", "isHiring": True,
              "team_size": 4, "batch": "Fall 2026", "one_liner": "Agents for X"}]
@@ -459,7 +459,7 @@ def test_yc_provider_yields_leads_and_tolerates_outages():
 
 
 def test_launch_hn_uses_company_links_only():
-    from src.sourcing.launch_hn import LaunchHNProvider, parse_launch
+    from seedreach.sourcing.launch_hn import LaunchHNProvider, parse_launch
 
     good = {"title": "Launch HN: Alter (YC S25) – Access control for agents", "url": "https://alterauth.com/"}
     lead = parse_launch(good)
@@ -473,8 +473,8 @@ def test_launch_hn_uses_company_links_only():
 
 
 def test_run_mixes_sources_and_skips_repeats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import src.pipeline as pipeline
-    from src.sourcing.base import BaseSourcingProvider, Lead
+    import seedreach.pipeline as pipeline
+    from seedreach.sourcing.base import BaseSourcingProvider, Lead
 
     def source(name, urls):
         class P(BaseSourcingProvider):
@@ -498,7 +498,7 @@ def test_run_mixes_sources_and_skips_repeats(tmp_path: Path, monkeypatch: pytest
 
 
 def test_region_preferences_parse_and_rank():
-    from src.sourcing.base import parse_preferences, region_rank
+    from seedreach.sourcing.base import parse_preferences, region_rank
 
     prefer = parse_preferences(" India , Remote,,india")
     assert prefer == ("india", "remote")
@@ -511,7 +511,7 @@ def test_region_preferences_parse_and_rank():
 
 
 def test_yc_prefer_regions_ranks_without_dropping():
-    from src.sourcing.yc_directory import YCDirectoryProvider
+    from seedreach.sourcing.yc_directory import YCDirectoryProvider
 
     base = {"status": "Active", "isHiring": True, "team_size": 5}
     data = [
@@ -531,8 +531,8 @@ def test_yc_prefer_regions_ranks_without_dropping():
 
 
 def test_ranked_interleave_takes_preferred_leads_first_and_stays_lazy():
-    from src.pipeline import ranked_interleave
-    from src.sourcing.base import Lead, parse_preferences, region_rank
+    from seedreach.pipeline import ranked_interleave
+    from seedreach.sourcing.base import Lead, parse_preferences, region_rank
 
     def stream(name, regions_list):
         for i, regions in enumerate(regions_list):
@@ -559,8 +559,8 @@ def test_ranked_interleave_takes_preferred_leads_first_and_stays_lazy():
 
 
 def test_run_ranks_sources_only_when_prefer_regions_is_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import src.pipeline as pipeline
-    from src.sourcing.base import BaseSourcingProvider, Lead
+    import seedreach.pipeline as pipeline
+    from seedreach.sourcing.base import BaseSourcingProvider, Lead
 
     def source(name, leads):
         class P(BaseSourcingProvider):
@@ -587,7 +587,7 @@ def test_run_ranks_sources_only_when_prefer_regions_is_set(tmp_path: Path, monke
 
 
 def test_role_inboxes_are_never_used():
-    from src.enrichment.email_finder import EmailFinder, is_role_inbox
+    from seedreach.enrichment.email_finder import EmailFinder, is_role_inbox
 
     for local in ("refunds", "loansupport", "customercare", "billing", "support", "help", "noreply",
                   "grievance.officer", "privacy-team", "sales"):
@@ -604,7 +604,7 @@ def test_yc_founders_are_read_from_the_company_page():
     import html as html_mod
     import json as json_mod
     import httpx
-    from src.sourcing.yc_directory import yc_founders
+    from seedreach.sourcing.yc_directory import yc_founders
 
     props = {"component": "CompanyShowPage", "props": {"company": {"founders": [
         {"full_name": "Rakshit Bansal", "title": "Founder"},
@@ -620,9 +620,9 @@ def test_yc_founders_are_read_from_the_company_page():
 
 
 def test_yc_founder_turns_a_team_inbox_into_needs_contact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import src.pipeline as pipeline
+    import seedreach.pipeline as pipeline
     from types import SimpleNamespace as NS
-    from src.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.email_finder import EmailResult
 
     pipe = _traced_pipeline(tmp_path, "Shiplog builds changelogs.")  # the site names no founder
     real = pipe.extractor.extract
@@ -784,7 +784,7 @@ def test_add_target_cli_urls(tmp_path: Path, monkeypatch):
 # ---- evals ---------------------------------------------------------------
 def test_eval_snapshot_saves_pages_once_and_keeps_corrections(tmp_path: Path):
     from evals import snapshot as snap
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.intelligence.scraper import ScrapedPage
 
     class FakeScraper:
         calls = 0
@@ -812,8 +812,8 @@ def test_eval_snapshot_saves_pages_once_and_keeps_corrections(tmp_path: Path):
 
 def test_eval_snapshot_records_failures_and_retries_them(tmp_path: Path):
     from evals import snapshot as snap
-    from src.intelligence.extractor import ExtractionError
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.intelligence.extractor import ExtractionError
+    from seedreach.intelligence.scraper import ScrapedPage
 
     class Scraper:
         def fetch(self, url):
@@ -874,7 +874,7 @@ def test_eval_score_saved_counts_wrong_websites_as_unsendable(tmp_path: Path):
 def test_extractor_counts_tokens_across_retries():
     import json
     from types import SimpleNamespace as NS
-    from src.intelligence.extractor import Extractor
+    from seedreach.intelligence.extractor import Extractor
 
     usage = NS(prompt_token_count=1000, candidates_token_count=50, thoughts_token_count=None)
     replies = iter([NS(text="not json", usage_metadata=usage), NS(text=json.dumps(GOOD), usage_metadata=usage)])
@@ -886,10 +886,10 @@ def test_extractor_counts_tokens_across_retries():
 
 def _traced_pipeline(tmp_path: Path, founder_text: str):
     from types import SimpleNamespace as NS
-    import src.pipeline as pipeline
-    from src.enrichment.email_finder import EmailResult
-    from src.intelligence.extractor import Usage
-    from src.intelligence.scraper import ScrapedPage
+    import seedreach.pipeline as pipeline
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.intelligence.extractor import Usage
+    from seedreach.intelligence.scraper import ScrapedPage
 
     class FakeExtractor:
         model, usage = "fake-model", Usage()
@@ -915,7 +915,7 @@ def _traced_pipeline(tmp_path: Path, founder_text: str):
 def test_scraper_turns_a_redirect_to_a_bad_host_into_a_scrape_error():
     import httpx
 
-    from src.intelligence.scraper import ScrapeError, Scraper
+    from seedreach.intelligence.scraper import ScrapeError, Scraper
 
     def handler(request):
         if request.url.host == "acme.com":
@@ -928,7 +928,7 @@ def test_scraper_turns_a_redirect_to_a_bad_host_into_a_scrape_error():
 
 
 def test_one_unexpected_error_does_not_stop_the_run(tmp_path: Path):
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.intelligence.scraper import ScrapedPage
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
 
@@ -963,7 +963,7 @@ def test_pipeline_records_a_trace_per_company(tmp_path: Path):
 
 
 def test_trace_flags_a_founder_the_page_never_names(tmp_path: Path):
-    from src.trace import name_in_text
+    from seedreach.trace import name_in_text
 
     pipe = _traced_pipeline(tmp_path, "Changelogs for monorepos.")
     pipe.process("https://useshiplog.com", "hn")
@@ -982,7 +982,7 @@ def test_dry_run_traces_stay_in_memory(tmp_path: Path):
 
 # ---- reaching real people (v0.3.1) ------------------------------------------
 def test_display_name_drops_legal_endings():
-    from src.utils import display_name
+    from seedreach.utils import display_name
 
     assert display_name("Vernius Systems, Inc.") == "Vernius Systems"
     assert display_name("Revieve Oy") == "Revieve"
@@ -994,7 +994,7 @@ def test_display_name_drops_legal_endings():
 
 def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):
     from types import SimpleNamespace as NS
-    from src.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.email_finder import EmailResult
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
     pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "guess"))
@@ -1020,7 +1020,7 @@ def test_founder_not_on_the_page_is_not_used(tmp_path: Path):
 
 
 def test_non_company_pages_are_skipped(tmp_path: Path):
-    from src.utils import non_company_kind
+    from seedreach.utils import non_company_kind
 
     assert non_company_kind("axmed.teamtailor.com") == "job_board" and non_company_kind("jobs.acme.com") == "job_board"
     assert non_company_kind("techcrunch.com") == "news" and non_company_kind("github.com") == "other"
@@ -1054,7 +1054,7 @@ def test_early_and_unknown_stages_are_not_skipped(tmp_path: Path):
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
     real = pipe.extractor.extract
     from types import SimpleNamespace as NS
-    from src.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.email_finder import EmailResult
 
     for i, stage in enumerate(("unknown", "pre-seed/seed", "early")):
         pipe.extractor.extract = lambda page, hint, s=stage: real(page, hint).model_copy(update={"stage": s})
@@ -1076,7 +1076,7 @@ def test_non_software_companies_are_skipped_before_any_lookup(tmp_path: Path):
     pipe = _traced_pipeline(tmp_path, "Ada")
     real = pipe.extractor.extract
     looked_up = []
-    from src.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.email_finder import EmailResult
     pipe.finder.find = lambda *a: looked_up.append(a) or EmailResult("ada@useshiplog.com", "heuristic", "pattern from site")
     pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(
         update={"business_type": "services", "core_domain": "Other",
@@ -1090,7 +1090,7 @@ def test_non_software_companies_are_skipped_before_any_lookup(tmp_path: Path):
 
 
 def test_a_device_in_a_software_domain_is_kept():
-    from src.intelligence.extractor import clearly_not_software
+    from seedreach.intelligence.extractor import clearly_not_software
 
     # rhem.ai, an AI wellness device: the model sometimes says "hardware" but files it under AI Agents
     assert not clearly_not_software(_company("AI Agents", business_type="hardware"))
@@ -1187,7 +1187,7 @@ def test_eval_scores_wrong_website_catches():
 
 # ---- job boards in the draft (#13) -----------------------------------------
 def test_draft_names_the_role_before_the_ask_and_stays_short():
-    from src.outreach.generator import DEFAULT_ASK
+    from seedreach.outreach.generator import DEFAULT_ASK
 
     ask = DEFAULT_ASK.replace("{company}", "Shiplog")
     body = generate_email(_company("DevTools"), PROFILE, role="Software Engineering Intern, Backend").body
@@ -1202,8 +1202,8 @@ def test_draft_names_the_role_before_the_ask_and_stays_short():
 
 def test_pipeline_names_an_open_role_from_the_job_board(tmp_path: Path):
     from types import SimpleNamespace as NS
-    from src.enrichment.job_boards import Board, BoardCheck, Role
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.enrichment.job_boards import Board, BoardCheck, Role
+    from seedreach.intelligence.scraper import ScrapedPage
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
     pipe.scraper = NS(fetch=lambda url: ScrapedPage(
@@ -1232,7 +1232,7 @@ def test_pipeline_names_an_open_role_from_the_job_board(tmp_path: Path):
 # ---- generic inboxes -------------------------------------------------------
 def _inbox_pipeline(tmp_path: Path, name: str, page_text: str, address: str, mode: str = "no_founder"):
     from types import SimpleNamespace as NS
-    from src.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.email_finder import EmailResult
 
     (tmp_path / name).mkdir()
     pipe = _traced_pipeline(tmp_path / name, page_text)
@@ -1268,7 +1268,7 @@ def test_generic_inbox_without_a_named_founder(tmp_path: Path):
 
 
 def test_linkedin_people_search_link():
-    from src.utils import linkedin_people_search
+    from seedreach.utils import linkedin_people_search
 
     assert linkedin_people_search("Ada Lovelace", "Shiplog, Inc.") == (
         "https://www.linkedin.com/search/results/people/?keywords=Ada+Lovelace+Shiplog")
@@ -1278,7 +1278,7 @@ def test_linkedin_people_search_link():
 # ---- company size from Apollo ---------------------------------------------
 def _apollo_client(handler):
     import httpx
-    from src.enrichment.company_facts import CompanyFactsClient
+    from seedreach.enrichment.company_facts import CompanyFactsClient
 
     return CompanyFactsClient("test-key", client=httpx.Client(transport=httpx.MockTransport(handler)))
 
@@ -1314,7 +1314,7 @@ def test_company_facts_reads_apollo_and_turns_off_when_refused(caplog):
 
 def test_pipeline_skips_companies_apollo_says_are_too_big(tmp_path: Path):
     from types import SimpleNamespace as NS
-    from src.enrichment.company_facts import CompanyFacts
+    from seedreach.enrichment.company_facts import CompanyFacts
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
     sizes = {"useshiplog.com": CompanyFacts(employees=7, funding_stage="Seed"),
@@ -1359,8 +1359,8 @@ def test_apollo_email_lookup_stops_after_the_plan_refuses_it(caplog, monkeypatch
 
 # ---- run digest (phone summary) --------------------------------------------
 def test_digest_lists_roles_founders_and_drafts_without_email_addresses():
-    from src.digest import build_digest
-    from src.pipeline import Result
+    from seedreach.digest import build_digest
+    from seedreach.pipeline import Result
 
     results = [
         Result("ramp.com", "drafted", "mailto: on site; role: SWE Intern", to="ada@ramp.com", company="Ramp",
@@ -1385,9 +1385,9 @@ def test_digest_lists_roles_founders_and_drafts_without_email_addresses():
 
 def test_skipped_companies_keep_their_open_role_for_the_digest(tmp_path: Path):
     from types import SimpleNamespace as NS
-    from src.enrichment.email_finder import EmailResult
-    from src.enrichment.job_boards import Board, BoardCheck, Role
-    from src.intelligence.scraper import ScrapedPage
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.job_boards import Board, BoardCheck, Role
+    from seedreach.intelligence.scraper import ScrapedPage
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
     pipe.scraper = NS(fetch=lambda url: ScrapedPage(url=url, domain="useshiplog.com",
@@ -1405,11 +1405,11 @@ def test_skipped_companies_keep_their_open_role_for_the_digest(tmp_path: Path):
 def test_old_openings_are_not_named_and_the_digest_shows_the_posting_date(tmp_path: Path):
     from datetime import date, timedelta
     from types import SimpleNamespace as NS
-    from src.digest import build_digest
-    from src.enrichment.email_finder import EmailResult
-    from src.enrichment.job_boards import Board, BoardCheck, Role
-    from src.intelligence.scraper import ScrapedPage
-    from src.pipeline import Result
+    from seedreach.digest import build_digest
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.enrichment.job_boards import Board, BoardCheck, Role
+    from seedreach.intelligence.scraper import ScrapedPage
+    from seedreach.pipeline import Result
 
     def process(posted):
         pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
@@ -1435,7 +1435,7 @@ def test_run_writes_the_digest_file(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     from types import SimpleNamespace as NS
     from typer.testing import CliRunner
     import main
-    from src.pipeline import Result
+    from seedreach.pipeline import Result
 
     found = [Result("ramp.com", "drafted", "ok", company="Ramp", role="Backend Intern",
                     apply_url="https://jobs.ashbyhq.com/ramp/1")]
@@ -1452,7 +1452,7 @@ def test_run_writes_the_digest_file(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 # ---- run summary (Telegram / Discord) ----------------------------------------
 def _summary_results():
-    from src.pipeline import Result
+    from seedreach.pipeline import Result
 
     return [
         Result("hillstar.io", "drafted", "apollo: verified", to="ada@hillstar.io", company="HillStar, Inc."),
@@ -1464,8 +1464,8 @@ def _summary_results():
 
 
 def test_summary_lists_company_names_only():
-    from src.notify import build_summary
-    from src.pipeline import Result
+    from seedreach.notify import build_summary
+    from seedreach.pipeline import Result
 
     text = build_summary(_summary_results())
     alert_text = build_summary(_summary_results(), alert_count=2)
@@ -1484,7 +1484,7 @@ def test_summary_lists_company_names_only():
 
 def test_summary_posts_to_configured_channels_only():
     import httpx
-    from src.notify import send_summary
+    from seedreach.notify import send_summary
 
     sent = []
 
@@ -1507,7 +1507,7 @@ def test_summary_posts_to_configured_channels_only():
 
 def test_summary_send_failure_only_warns(caplog: pytest.LogCaptureFixture):
     import httpx
-    from src.notify import send_summary
+    from seedreach.notify import send_summary
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "telegram" in request.url.host:
@@ -1531,7 +1531,7 @@ def test_cli_run_sends_summary_even_when_every_attempt_failed(monkeypatch: pytes
     from typer.testing import CliRunner
 
     import main
-    from src.pipeline import Result
+    from seedreach.pipeline import Result
 
     results = [Result("down.dev", "error", "extraction failed")]
     monkeypatch.setattr(main, "_db", lambda: None)
@@ -1581,7 +1581,7 @@ def _drafted(db, domain, draft_id):
 def test_tracker_migration_upgrades_an_old_database(tmp_path: Path):
     import sqlite3
 
-    from src.db import MIGRATIONS, SCHEMA
+    from seedreach.db import MIGRATIONS, SCHEMA
 
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as conn:  # a database from before the tracker: schema only, user_version 0
@@ -1602,7 +1602,7 @@ def test_tracker_migration_upgrades_an_old_database(tmp_path: Path):
 def test_tracker_follows_each_draft_through_the_mailbox(tmp_path: Path):
     from datetime import datetime, timezone
 
-    from src.tracker import update_stages
+    from seedreach.tracker import update_stages
 
     db = Database(tmp_path / "t.db")
     for domain, draft in (("waiting.dev", "d1"), ("gone.dev", "d2"), ("sent.dev", "d3"), ("bounce.dev", "d4"),
@@ -1714,7 +1714,7 @@ def test_token_can_read(tmp_path: Path):
 
 
 def test_only_a_persons_reply_counts():
-    from src.tracker import is_human_reply
+    from seedreach.tracker import is_human_reply
 
     # what a real inbox held for four "replies" (19 Nov): only the first is a person answering
     assert is_human_reply(_reply("Ada <ada@acme.com>"), "acme.com")
@@ -1739,7 +1739,7 @@ class _FakeDrafts:
         self.broken, self.created = set(broken), []
 
     def first_sent(self, to, after):
-        from src.outreach.gmail_client import SentMessage
+        from seedreach.outreach.gmail_client import SentMessage
         if to in self.broken:
             raise RuntimeError("Gmail API error: 500")
         return SentMessage(f"thread-{to}", f"<orig-{to}>", "Remote Backend/AI engineering internship - Due")
@@ -1752,7 +1752,7 @@ class _FakeDrafts:
 def test_generate_followup_is_short_and_replies_in_the_same_thread():
     from datetime import datetime, timezone
 
-    from src.outreach.generator import generate_followup
+    from seedreach.outreach.generator import generate_followup
 
     sent = datetime(2026, 11, 14, 8, 19, tzinfo=timezone.utc)
     d = generate_followup("Acme, Inc.", "Ada Lovelace", PROFILE, sent, "Internship inquiry - Acme")
@@ -1769,7 +1769,7 @@ def test_generate_followup_is_short_and_replies_in_the_same_thread():
 def test_followups_only_for_quiet_companies_once_each(tmp_path: Path):
     from datetime import datetime, timezone
 
-    from src.followups import draft_followups
+    from seedreach.followups import draft_followups
 
     db = Database(tmp_path / "t.db")
     now = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
@@ -1806,7 +1806,7 @@ def test_gmail_follow_up_draft_joins_the_original_thread():
     from email import message_from_bytes
     from types import SimpleNamespace as NS
 
-    from src.outreach.gmail_client import SentMessage
+    from seedreach.outreach.gmail_client import SentMessage
 
     created = {}
 
@@ -1832,11 +1832,11 @@ def test_gmail_follow_up_draft_joins_the_original_thread():
     assert msg["Subject"] == "Re: Internship - Acme"
 
 def test_recent_alert_jobs_returns_newest_first(tmp_path, monkeypatch):
-    from src.db import Database
+    from seedreach.db import Database
 
     db = Database(tmp_path / "test.db")
     timestamps = iter(("2026-11-14T10:00:00+00:00", "2026-11-15T10:00:00+00:00"))
-    monkeypatch.setattr("src.db._now", lambda: next(timestamps))
+    monkeypatch.setattr("seedreach.db._now", lambda: next(timestamps))
 
     db.add_alert_job("LinkedIn", "Older Labs", "Java Intern", "https://example.com/old")
     db.add_alert_job("LinkedIn", "Newer Labs", "Python Intern", "https://example.com/new")
@@ -1852,7 +1852,7 @@ def test_status_shows_job_alerts_only_when_present(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
     import main
-    from src.db import Database
+    from seedreach.db import Database
 
     db = Database(tmp_path / "test.db")
     monkeypatch.setattr(main, "_db", lambda: db)
@@ -1877,7 +1877,7 @@ def test_status_preserves_brackets_in_job_alerts(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
     import main
-    from src.db import Database
+    from seedreach.db import Database
 
     db = Database(tmp_path / "test.db")
     monkeypatch.setattr(main, "_db", lambda: db)
@@ -1900,9 +1900,9 @@ def test_status_preserves_brackets_in_job_alerts(tmp_path, monkeypatch):
 
 
 def test_recent_alert_jobs_orders_equal_timestamps(tmp_path, monkeypatch):
-    from src.db import Database
+    from seedreach.db import Database
 
-    monkeypatch.setattr("src.db._now", lambda: "2026-11-19T10:00:00+00:00")
+    monkeypatch.setattr("seedreach.db._now", lambda: "2026-11-19T10:00:00+00:00")
     db = Database(tmp_path / "test.db")
 
     db.add_alert_job(
@@ -1921,7 +1921,7 @@ def test_recent_alert_jobs_orders_equal_timestamps(tmp_path, monkeypatch):
 
 # ---- LinkedIn note (#20) ---------------------------------------------------
 def test_linkedin_note_fits_the_limit_and_reads_as_sentences():
-    from src.outreach.generator import NOTE_ASK, generate_linkedin
+    from seedreach.outreach.generator import NOTE_ASK, generate_linkedin
 
     li = generate_linkedin(_company("DevTools"), PROFILE)
     assert li.note.startswith("Hi Ada, I'm ") and li.note.endswith(NOTE_ASK)
@@ -1945,7 +1945,7 @@ def test_linkedin_note_fits_the_limit_and_reads_as_sentences():
 
 
 def test_linkedin_message_is_the_short_email_as_a_message():
-    from src.outreach.generator import generate_linkedin
+    from seedreach.outreach.generator import generate_linkedin
 
     msg = generate_linkedin(_company("DevTools"), PROFILE, role="Backend Intern").message
     assert msg.startswith("Hi Ada, thanks for connecting!\n\n")
@@ -1978,9 +1978,9 @@ def test_cli_linkedin_and_digest_show_the_note(tmp_path: Path, monkeypatch: pyte
     from typer.testing import CliRunner
 
     import main
-    from src.digest import build_digest
-    from src.outreach.generator import generate_linkedin
-    from src.pipeline import Result
+    from seedreach.digest import build_digest
+    from seedreach.outreach.generator import generate_linkedin
+    from seedreach.pipeline import Result
 
     db = Database(tmp_path / "t.db")
     monkeypatch.setattr(main, "_db", lambda: db)
@@ -2028,7 +2028,7 @@ def _replied(db, domain="useshiplog.com", who="Ada"):
 
 
 def test_a_reply_names_the_sender_but_never_the_address(tmp_path: Path):
-    from src.tracker import _sender_name, update_stages
+    from seedreach.tracker import _sender_name, update_stages
 
     db = Database(tmp_path / "t.db")
     _drafted(db, "useshiplog.com", "d1")
@@ -2051,7 +2051,7 @@ def _brief_tools(replies, pages=None):
     """A scraper that returns one page, and an Extractor whose fake Gemini answers from `replies`."""
     from types import SimpleNamespace as NS
 
-    from src.intelligence.extractor import Extractor
+    from seedreach.intelligence.extractor import Extractor
 
     seen = []
 
@@ -2068,7 +2068,7 @@ def _brief_tools(replies, pages=None):
 
 
 def test_reply_alert_is_sent_once_with_a_safe_brief(tmp_path: Path):
-    from src.briefs import CompanyBrief, deliver_replies
+    from seedreach.briefs import CompanyBrief, deliver_replies
 
     db = Database(tmp_path / "t.db")
     _replied(db)
@@ -2097,9 +2097,9 @@ def test_reply_alert_is_sent_once_with_a_safe_brief(tmp_path: Path):
 
 
 def test_an_alert_goes_out_without_a_brief_and_the_brief_is_not_saved(tmp_path: Path):
-    from src.briefs import deliver_replies
-    from src.intelligence.extractor import ExtractionError
-    from src.profile import ProfileError
+    from seedreach.briefs import deliver_replies
+    from seedreach.intelligence.extractor import ExtractionError
+    from seedreach.profile import ProfileError
 
     db = Database(tmp_path / "t.db")
     _replied(db, "a.dev", who="")
@@ -2129,7 +2129,7 @@ def test_an_alert_goes_out_without_a_brief_and_the_brief_is_not_saved(tmp_path: 
 
 
 def test_an_alert_that_cannot_be_written_is_tried_again(tmp_path: Path):
-    from src.briefs import deliver_replies
+    from seedreach.briefs import deliver_replies
 
     db = Database(tmp_path / "t.db")
     _replied(db)
@@ -2151,7 +2151,7 @@ def test_an_alert_that_cannot_be_written_is_tried_again(tmp_path: Path):
 
 
 def test_an_alert_that_reached_nowhere_stays_due(tmp_path: Path):
-    from src.briefs import deliver_replies
+    from seedreach.briefs import deliver_replies
 
     db = Database(tmp_path / "t.db")
     _replied(db)
@@ -2168,7 +2168,7 @@ def test_an_alert_that_reached_nowhere_stays_due(tmp_path: Path):
 
 
 def test_one_failed_alert_doesnt_stop_the_others(tmp_path: Path):
-    from src.briefs import deliver_replies
+    from seedreach.briefs import deliver_replies
 
     db = Database(tmp_path / "t.db")
     _drafted(db, "a.dev", "d-a")
@@ -2191,7 +2191,7 @@ def test_send_alert_counts_only_a_channel_that_took_it(monkeypatch: pytest.Monke
     from rich.console import Console
 
     import main
-    from src.briefs import ReplyBrief
+    from seedreach.briefs import ReplyBrief
 
     rb = ReplyBrief("acme.com", "Acme", "Ada", "2026-11-17T09:00:00+00:00", None)
     monkeypatch.setattr(main, "console", Console(width=120, color_system=None))
@@ -2208,8 +2208,8 @@ def test_a_brief_needs_five_questions_and_stays_short():
 
     from pydantic import ValidationError
 
-    from src.briefs import CompanyBrief
-    from src.intelligence.extractor import Extractor
+    from seedreach.briefs import CompanyBrief
+    from seedreach.intelligence.extractor import Extractor
 
     for bad in (dict(BRIEF, questions=[]), dict(BRIEF, questions=["  ", "*", "Q?", "Q?", "Q?"]),
                 dict(BRIEF, what_they_build="**"), dict(BRIEF, recent=["x" * 301])):
@@ -2221,14 +2221,14 @@ def test_a_brief_needs_five_questions_and_stays_short():
 
     replies = iter([NS(text=json.dumps(dict(BRIEF, questions=[]))), NS(text=json.dumps(BRIEF))])
     ex = Extractor(Settings(llm_provider="gemini"), client=NS(models=NS(generate_content=lambda **kw: next(replies))))
-    from src.briefs import SYSTEM_PROMPT, TOOL_NAME
+    from seedreach.briefs import SYSTEM_PROMPT, TOOL_NAME
     assert len(ex.ask("x", SYSTEM_PROMPT, CompanyBrief, TOOL_NAME).questions) == 5  # asked again, not saved empty
 
 
 def test_migration_5_doesnt_resend_old_replies(tmp_path: Path):
     import sqlite3
 
-    from src.db import MIGRATIONS, SCHEMA
+    from seedreach.db import MIGRATIONS, SCHEMA
 
     path = tmp_path / "v4.db"
     with sqlite3.connect(path) as conn:  # a database as #98 left it: migrations 1-4 only
@@ -2261,7 +2261,7 @@ def test_migration_5_doesnt_resend_old_replies(tmp_path: Path):
 def test_notify_cuts_long_messages_to_each_apps_limit():
     import httpx
 
-    from src.notify import DISCORD_LIMIT, TELEGRAM_LIMIT, _fit, _units, send_summary
+    from seedreach.notify import DISCORD_LIMIT, TELEGRAM_LIMIT, _fit, _units, send_summary
 
     posted = {}
 
@@ -2300,7 +2300,7 @@ def test_run_and_track_send_reply_alerts_and_brief_shows_them(tmp_path: Path, mo
     from typer.testing import CliRunner
 
     import main
-    from src.tracker import Change
+    from seedreach.tracker import Change
 
     db = Database(tmp_path / "t.db")
     for d in ("useshiplog.com", "acme.com"):

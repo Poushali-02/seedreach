@@ -18,10 +18,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from src.config import get_settings
-from src.intelligence.extractor import ExtractionError, Extractor
-from src.intelligence.scraper import ScrapedPage
-from src.utils import domain_of
+from seedreach.config import get_settings
+from seedreach.intelligence.extractor import ExtractionError, Extractor
+from seedreach.intelligence.scraper import ScrapedPage
+from seedreach.utils import domain_of
 
 from evals.snapshot import DATA, read_csv
 

@@ -353,7 +353,7 @@ notes across monorepo packages. Would love to connect.
     read mail and signs you in again.
   - Read today: Naukri job alerts (`naukrialerts@naukri.com`) and LinkedIn's job emails
     (`jobs-noreply@linkedin.com`, e.g. "New jobs similar to ..."). Other portals and senders need one
-    small parser each, written from a real email (`src/sourcing/job_alerts.py`).
+    small parser each, written from a real email (`seedreach/sourcing/job_alerts.py`).
   - These openings are for you to apply to. They don't become drafts, because an alert names a company
     but not its website. To also write to one, add its site: `python main.py add-target <url>`.
   - Only titles that say intern, internship, new grad or co-op are kept. `JOB_ALERT_INTERNSHIPS_ONLY=0`
@@ -520,6 +520,28 @@ runner's copy drift apart and could draft the same founder twice.
 pytest
 ```
 
+### Use seedreach from another project
+
+seedreach is also a Python package (`seedreach`), so another project can import its sources, scraper,
+extractor and email finder instead of copying them. Install it from a release tag:
+
+```bash
+pip install "seedreach @ git+https://github.com/Poushali-02/seedreach@<tag>"
+```
+
+```python
+from seedreach.config import get_settings
+from seedreach.pipeline import build_providers
+
+for lead in build_providers(get_settings(), "yc")[0].iter_leads():
+    print(lead.url)
+```
+
+The package looks for `.env`, `profile.json`, `credentials.json`, `token.json` and `outreach.db` in the
+current folder. Set the `SEEDREACH_HOME` environment variable to use another folder (it can't go in `.env`,
+because `.env` is found through it). Inside a clone, nothing changes: they stay in the clone, and
+`python main.py` works as before.
+
 Tests use `profile.example.json` and mock all network and LLM calls, so they need no keys. CI runs them on
 Python 3.10 and 3.13. Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for the ground
 rules (drafts only, a human always sends) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code
@@ -529,15 +551,15 @@ fits together. The pinned Roadmap issue lists what's planned. Security reports g
 ```
 main.py                      Typer CLI
 profile.example.json         template for your personal details
-src/config.py                Pydantic settings (.env)
-src/profile.py               loads and validates profile.json
-src/db.py                    SQLite dedupe + status + event log + run traces
-src/trace.py                 per-company record of each step: time, tokens, what it saw
-src/pipeline.py              orchestration
-src/sourcing/                hacker_news.py, product_hunt.py (BaseSourcingProvider)
-src/intelligence/            scraper.py, extractor.py
-src/enrichment/              email_finder.py
-src/outreach/                generator.py, gmail_client.py
+seedreach/config.py          Pydantic settings (.env)
+seedreach/profile.py         loads and validates profile.json
+seedreach/db.py              SQLite dedupe + status + event log + run traces
+seedreach/trace.py           per-company record of each step: time, tokens, what it saw
+seedreach/pipeline.py        orchestration
+seedreach/sourcing/          hacker_news.py, product_hunt.py (BaseSourcingProvider)
+seedreach/intelligence/      scraper.py, extractor.py
+seedreach/enrichment/        email_finder.py
+seedreach/outreach/          generator.py, gmail_client.py
 tests/
 ```
 

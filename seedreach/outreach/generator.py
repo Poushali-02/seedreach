@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from src.intelligence.extractor import CompanyProfile
-from src.profile import Profile
-from src.utils import display_name, strip_markdown
+from seedreach.intelligence.extractor import CompanyProfile
+from seedreach.profile import Profile
+from seedreach.utils import display_name, strip_markdown
 
 DEFAULT_ASK = "Would you be open to a remote intern at {company}? I'd be glad to start with a short trial task."
 _SENTENCE = re.compile(r"(.+?[.!?])(?=\s+[A-Z(\"']|\s*$)", re.S)

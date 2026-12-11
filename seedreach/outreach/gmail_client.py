@@ -26,7 +26,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-from src.sourcing.job_alerts import AlertMessage
+from seedreach.sourcing.job_alerts import AlertMessage
 
 log = logging.getLogger(__name__)
 

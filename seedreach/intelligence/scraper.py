@@ -11,9 +11,9 @@ from urllib.parse import unquote, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from src.config import Settings
-from src.enrichment.job_boards import Board, board_urls_in, find_boards
-from src.utils import domain_of, normalize_url, registered_domain
+from seedreach.config import Settings
+from seedreach.enrichment.job_boards import Board, board_urls_in, find_boards
+from seedreach.utils import domain_of, normalize_url, registered_domain
 
 log = logging.getLogger(__name__)
 
