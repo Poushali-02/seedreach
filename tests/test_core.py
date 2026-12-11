@@ -87,6 +87,28 @@ def test_generator_greeting_and_empty_optional_fields():
         assert "Phone" not in body and body.rstrip().endswith("Alex Example")  # phone is blank in the example
 
 
+def test_each_company_gets_its_own_subject_when_the_model_gives_a_usable_one():
+    own = generate_email(_company("DevTools", subject_line="Release notes across monorepo packages"), PROFILE)
+    assert own.subject == "Release notes across monorepo packages"
+    fallback = generate_email(_company("DevTools"), PROFILE)  # no subject from the model: the profile's
+    assert fallback.subject == PROFILE.subject.replace("{company}", "Shiplog")
+
+
+@pytest.mark.parametrize("given, kept", [
+    ("Timeline sync with CLI agents", "Timeline sync with CLI agents"),
+    ('"**Webhook retries at Acme**"', "Webhook retries at Acme"),  # quotes and markdown removed
+    ("Internal tooling for agents", "Internal tooling for agents"),  # "Internal" is not "intern"
+    ("Remote backend internship at Acme", None),  # reads like a job ad: the profile's subject is used
+    ("Quick question about the role", None),
+    ("x" * 80, None),
+    ("Two\nlines", None),
+    ("", None),
+    (None, None),
+])
+def test_subject_lines_that_break_the_rules_fall_back(given, kept):
+    assert _company("DevTools", subject_line=given).subject_line == kept
+
+
 def test_short_email_is_short_with_one_project_and_one_ask():
     from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence
 

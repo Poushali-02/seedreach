@@ -31,7 +31,9 @@ python main.py run --limit 5
       before any scraping or LLM call (`seedreach/enrichment/company_facts.py`). Unknown companies are kept.
    3. Scrapes the homepage plus up to two About or Team pages (`seedreach/intelligence/scraper.py`).
    4. Asks the LLM for a structured `CompanyProfile`: name, summary, domain, founder name, what the
-      company sells and a one-line technical opener (`seedreach/intelligence/extractor.py`). The output is
+      company sells, a one-line technical opener and a subject line about their product (a subject with
+      job-ad wording, or over 70 characters, is dropped and `profile.subject` is used instead)
+      (`seedreach/intelligence/extractor.py`). The output is
       validated with Pydantic and retried once if invalid. A news article or job posting is skipped, and
       so is a company that clearly isn't software (`clearly_not_software`: not software **and** domain
       "Other", unless `SKIP_NON_SOFTWARE=0`). Companies the model reads as clearly past early stage

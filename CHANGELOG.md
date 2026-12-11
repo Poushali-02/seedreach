@@ -6,6 +6,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Added
+- A subject line for each company, written by the model in the same call as the summary and hook: a few
+  words about their product or the engineering question in the hook (for example "Timeline sync with coding
+  agents"), never job-ad wording. A subject that mentions an internship, job or role, runs over 70
+  characters or is missing is dropped, and `profile.subject` is used instead.
 - Research without drafting, for programs that write the message themselves: `Pipeline.find(url)` and
   `Pipeline.find_leads(limit, source)` return a `Finding` (company, summary, hook, founder, the address and
   how far to trust it, open role, size, LinkedIn note) with the same checks as `run`, and draft nothing.

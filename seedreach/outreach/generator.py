@@ -181,7 +181,8 @@ def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str
     style = _long if profile.email_style == "long" else _short
     sections = style(company, profile, name, greeting, _role_line(role))
     body = "\n\n".join(s for s in sections if s) + "\n"
-    subject = profile.subject.replace("{company}", name)
+    # the model's subject for this company when it gave a usable one, else the profile's fixed one
+    subject = company.subject_line or profile.subject.replace("{company}", name)
     _assert_plain_text(body)
     _assert_plain_text(subject)
     return EmailDraft(subject=subject, body=body)
