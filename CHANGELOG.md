@@ -5,6 +5,13 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Added
+- Research without drafting, for programs that write the message themselves: `Pipeline.find(url)` and
+  `Pipeline.find_leads(limit, source)` return a `Finding` (company, summary, hook, founder, the address and
+  how far to trust it, open role, size, LinkedIn note) with the same checks as `run`, and draft nothing.
+  `Pipeline(..., drafting=False)` never signs in to Gmail. `run` works exactly as before: it is now
+  `research` followed by `draft`.
+
 ### Changed
 - seedreach is now an installable Python package: the code moved from `src/` to `seedreach/`, and
   `pyproject.toml` has the build setup and dependencies. Other projects can

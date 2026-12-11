@@ -15,7 +15,7 @@ from seedreach.db import Database
 from seedreach.enrichment.email_finder import EmailFinder, EmailResult
 from seedreach.enrichment.company_facts import CompanyFactsClient
 from seedreach.enrichment.job_boards import JobBoardChecker
-from seedreach.intelligence.extractor import ExtractionError, Extractor, clearly_not_software
+from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
 from seedreach.intelligence.scraper import ScrapeError, Scraper
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
@@ -61,6 +61,46 @@ class Result:
     role_posted: Optional[date] = None  # when that opening was first posted, if the board says
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
     linkedin: Optional[LinkedInText] = None  # a note and message for the founder, when one is named (#20)
+
+
+@dataclass
+class Finding:
+    """A company worth writing to, with everything needed to write: the research step's output, before any draft.
+
+    `Pipeline.run` turns each Finding into a Gmail draft. Other callers (an MCP server, say) can stop here and
+    write the message themselves.
+    """
+    domain: str
+    url: str
+    source: str
+    company: CompanyProfile
+    founder: Optional[str]
+    email: EmailResult
+    role: Optional[str] = None  # an open engineering internship read from its job board
+    apply_url: Optional[str] = None
+    role_posted: Optional[date] = None
+    size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
+    linkedin: Optional[LinkedInText] = None
+
+    def to_dict(self) -> dict[str, object]:
+        """Plain JSON-ready data, for callers outside Python's type system (an MCP tool result, say)."""
+        return {
+            "domain": self.domain, "url": self.url, "source": self.source,
+            "company": self.company.company_name, "summary": self.company.one_line_summary,
+            "core_domain": self.company.core_domain, "stage": self.company.stage,
+            "hook": self.company.personalized_hook, "founder": self.founder,
+            "email": self.email.email, "email_source": self.email.source, "email_confidence": self.email.confidence,
+            "role": self.role, "apply_url": self.apply_url,
+            "role_posted": self.role_posted.isoformat() if self.role_posted else None, "size": self.size,
+            "linkedin_note": self.linkedin.note if self.linkedin else None,
+            "linkedin_message": self.linkedin.message if self.linkedin else None,
+        }
+
+    def note(self) -> str:
+        """The `; role: …, posted …; size` tail shown after a company's status line."""
+        posted = f", posted {self.role_posted}" if self.role and self.role_posted else ""
+        size = f"; {self.size}" if self.size else ""
+        return (f"; role: {self.role}" if self.role else "") + posted + size
 
 
 def build_providers(settings: Settings, names: str = "all") -> list[BaseSourcingProvider]:
@@ -118,8 +158,14 @@ def ranked_interleave(streams: list[Iterator[Lead]], rank: Callable[[Lead], int]
 
 
 class Pipeline:
-    def __init__(self, settings: Settings, db: Database, *, dry_run: bool = False, include_large: bool = False) -> None:
+    drafting = True  # see __init__; a class default so test doubles built without __init__ draft too
+
+    def __init__(self, settings: Settings, db: Database, *, dry_run: bool = False, include_large: bool = False,
+                 drafting: bool = True) -> None:
+        """`drafting=False` is for callers that only research (`find`, `find_leads`) and write the messages
+        themselves: Gmail is then never signed in to, and `run` and `draft` must not be used."""
         self.settings = settings
+        self.drafting = drafting
         self.db = db
         self.dry_run = dry_run
         self.include_large = include_large
@@ -139,7 +185,7 @@ class Pipeline:
             settings.track_mailbox and token_can_read(settings.google_token_file))
         self.gmail = GmailDraftClient(settings.google_credentials_file, settings.google_token_file, settings.headless,
                                       read_mail=self.can_read_mail)
-        if not dry_run:
+        if drafting and not dry_run:
             self.gmail.ensure_authenticated()  # fail before spending LLM credits
 
     def _record(self, level: str, domain: str, message: str) -> None:
@@ -162,9 +208,22 @@ class Pipeline:
         return Result(domain, "skipped", reason)
 
     def process(self, url: str, source: str, name_hint: Optional[str] = None, force: bool = False) -> Result:
+        """Research a company and, if it's worth writing to, save the email as a Gmail draft (what `run` does)."""
+        return self._guarded(url, source, lambda trace: self._process(url, source, name_hint, force, trace))
+
+    def find(self, url: str, source: str = "manual", name_hint: Optional[str] = None,
+             force: bool = False) -> Finding | Result:
+        """Research only: a Finding when the company is worth writing to, else the skip or error Result.
+
+        Same checks as `process` (dedupe, size, non-company pages, software only, a trusted address); skips are
+        recorded as usual, but nothing is drafted and a found company is not marked drafted.
+        """
+        return self._guarded(url, source, lambda trace: self.research(url, source, name_hint, force, trace))
+
+    def _guarded(self, url: str, source: str, step: Callable[[Trace], Finding | Result]) -> Finding | Result:
         trace = Trace(domain=url, source=source)
         try:
-            result = self._process(url, source, name_hint, force, trace)
+            out = step(trace)
         except Exception as exc:  # one bad lead must never stop the run, or block every later run
             log.debug("Unexpected error for %s", url, exc_info=True)
             try:
@@ -173,15 +232,26 @@ class Pipeline:
                 domain = url
             detail = f"unexpected error: {type(exc).__name__}: {exc}"
             self._record("ERROR", domain, detail)
-            result = Result(domain, "error", detail)
-        if result.outcome != "duplicate":  # duplicates cost nothing and did no work
-            trace.domain, trace.outcome, trace.detail = result.domain, result.outcome, result.detail
+            out = Result(domain, "error", detail)
+        if isinstance(out, Finding):
+            domain, outcome, detail = out.domain, "found", f"{out.email.source}: {out.email.confidence}{out.note()}"
+        else:
+            domain, outcome, detail = out.domain, out.outcome, out.detail
+        if outcome != "duplicate":  # duplicates cost nothing and did no work
+            trace.domain, trace.outcome, trace.detail = domain, outcome, detail
             self.traces.append(trace)
             if not self.dry_run:
                 self.db.record_trace(self.run_id, trace)
-        return result
+        return out
 
     def _process(self, url: str, source: str, name_hint: Optional[str], force: bool, trace: Trace) -> Result:
+        found = self.research(url, source, name_hint, force, trace)
+        return found if isinstance(found, Result) else self.draft(found, trace)
+
+    def research(self, url: str, source: str, name_hint: Optional[str], force: bool,
+                 trace: Trace) -> Finding | Result:
+        """Everything before the message: is it a new, small software company, who founded it, and is there an
+        address we trust. Returns a Finding to write to, or the skip/error/duplicate Result."""
         try:
             url = normalize_url(url)
         except ValueError as exc:
@@ -200,7 +270,6 @@ class Pipeline:
         if facts and facts.employees and facts.employees > self.settings.max_employees:
             return self._skip(domain, url, source,
                               f"too big: ~{facts.employees} employees (Apollo), over MAX_EMPLOYEES={self.settings.max_employees}")
-        size_note = f"; {facts.summary()}" if facts and facts.summary() else ""
 
         try:
             with trace.timed("scrape"):
@@ -272,13 +341,10 @@ class Pipeline:
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
                      role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin)
 
-        def keep_linkedin() -> None:  # after the company's row is written, so the UPDATE finds it
-            if linkedin and not self.dry_run:
-                self.db.save_linkedin(domain, linkedin.note, linkedin.message)
-
         def skip(reason: str) -> Result:
             result = self._skip(domain, url, source, reason, company_name=company.company_name, founder_name=founder)
-            keep_linkedin()
+            if linkedin and not self.dry_run:  # after the company's row is written, so the UPDATE finds it
+                self.db.save_linkedin(domain, linkedin.note, linkedin.message)
             return replace(result, **about)
 
         with trace.timed("email"):
@@ -297,9 +363,25 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return skip(f"email {email.email} already drafted")
 
-        posted_note = f", posted {role_posted}" if role and role_posted else ""
-        role_note = (f"; role: {role}" if role else "") + posted_note + size_note
-        draft = generate_email(company, self.profile, role=role)
+        return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
+                       role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin)
+
+    def draft(self, found: Finding, trace: Optional[Trace] = None) -> Result:
+        """Write the email for a Finding and save it as a Gmail draft (only prints it on a dry run)."""
+        if not self.drafting:
+            raise RuntimeError("this Pipeline was made with drafting=False")
+        trace = trace or Trace(domain=found.domain, source=found.source)
+        domain, email, role_note = found.domain, found.email, found.note()
+        about = dict(company=found.company.company_name, founder=found.founder, role=found.role,
+                     apply_url=found.apply_url, role_posted=found.role_posted, size=found.size,
+                     linkedin=found.linkedin)
+        # research may have run a while ago (or twice): check "never contact anyone twice" again before Gmail
+        if self.db.status_of(domain) == "drafted":
+            return Result(domain, "duplicate", "already drafted")
+        if self.db.email_taken(email.email):
+            return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
+                                      company_name=found.company.company_name, founder_name=found.founder), **about)
+        draft = generate_email(found.company, self.profile, role=found.role)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
                           draft, email.email, **about)
@@ -312,23 +394,24 @@ class Pipeline:
             return Result(domain, "error", f"gmail draft failed: {exc}")
 
         self.db.mark_drafted(
-            domain, url, source, company_name=company.company_name, founder_name=founder,
+            domain, found.url, found.source, company_name=found.company.company_name, founder_name=found.founder,
             founder_email=email.email, email_source=f"{email.source} ({email.confidence})", draft_id=draft_id,
         )
-        keep_linkedin()
+        if found.linkedin:  # after the company's row is written, so the UPDATE finds it
+            self.db.save_linkedin(domain, found.linkedin.note, found.linkedin.message)
         self._record("INFO", domain, f"drafted to {email.email} via {email.source}{role_note}")
         return Result(domain, "drafted", f"{email.source}: {email.confidence}{role_note}", draft, email.email,
                       **about)
 
     def track(self) -> list[Change]:
         """Update where each drafted company stands: sent, replied or bounced (#18). Never fails the run."""
-        if not self.settings.track_mailbox:
+        if not self.drafting or not self.settings.track_mailbox:  # drafting=False never touches Gmail
             return []
         return update_stages(self.db, self.gmail, can_read=self.can_read_mail)
 
     def follow_up(self) -> list[FollowUp]:
         """Draft follow-ups for companies emailed a while ago with no reply (#17). Needs read access."""
-        if not (self.settings.track_mailbox and self.can_read_mail):
+        if not (self.drafting and self.settings.track_mailbox and self.can_read_mail):
             return []
         return draft_followups(self.db, self.gmail, self.profile, self.settings.follow_up_after_days,
                                self.settings.follow_ups_per_run)
@@ -338,7 +421,7 @@ class Pipeline:
 
         A problem reading mail is logged and gives an empty list: alerts must never fail a run.
         """
-        if not self.settings.job_alerts:
+        if not self.drafting or not self.settings.job_alerts:
             return []
         try:
             emails = self.gmail.messages(gmail_query(self.settings.job_alert_days), 30)
@@ -358,40 +441,68 @@ class Pipeline:
 
     def run(self, limit: int, source: str = "all", on_result: Optional[Reporter] = None) -> list[Result]:
         """Process queued targets first, then fresh leads, until `limit` drafts exist."""
-        results: list[Result] = []
-        drafted = 0
+        return self._loop(limit, source, self.process, lambda r: r.outcome == "drafted", on_result)  # type: ignore[return-value]
+
+    def find_leads(self, limit: int, source: str = "all", *, known: Optional[Callable[[str], bool]] = None,
+                   on_result: Optional[Callable[[Finding | Result], None]] = None) -> list[Finding | Result]:
+        """Research only: queued targets first, then fresh leads, until `limit` Findings exist. Nothing is drafted.
+
+        Same order, region ranking and attempt limit as `run`. `known(domain)` lets a caller that keeps its own
+        list of found companies (an MCP server, say) skip ones it already has, since a Finding isn't recorded here.
+        """
+        return self._loop(limit, source, self.find, lambda r: isinstance(r, Finding), on_result, known)
+
+    def _loop(self, limit: int, source: str, step: Callable[[str, str, Optional[str]], Finding | Result],
+              success: Callable[[Finding | Result], bool], on_result: Optional[Callable] = None,
+              known: Optional[Callable[[str], bool]] = None) -> list[Finding | Result]:
+        results: list[Finding | Result] = []
+        seen: set[str] = set()  # domains handled in this call (dry runs and Findings record nothing)
+        emails: set[str] = set()  # addresses already returned in this call: one Finding per address
+        done = 0
         attempts, max_attempts = 0, limit * 6  # bound LLM spend on unproductive leads
 
         def handle(url: str, src: str, hint: Optional[str]) -> None:
-            nonlocal drafted, attempts
+            nonlocal done, attempts
             attempts += 1
-            result = self.process(url, src, hint)
-            if result.outcome == "duplicate":
+            out = step(url, src, hint)
+            if isinstance(out, Finding):
+                if out.email.email.lower() in emails:  # another company in this batch already has this address
+                    return
+                emails.add(out.email.email.lower())
+            if isinstance(out, Result) and out.outcome == "duplicate":
                 attempts -= 1  # free: no network or LLM cost
                 return
-            results.append(result)
+            results.append(out)
             if on_result:
-                on_result(result)
-            drafted += result.outcome == "drafted"
+                on_result(out)
+            done += success(out)
 
-        for row in self.db.pending_queue(limit * 3):
-            if drafted >= limit or attempts >= max_attempts:
+        def skip_known(url: str) -> bool:
+            try:
+                return known is not None and known(domain_of(url))
+            except ValueError:
+                return False
+
+        # the caller's known companies are left out before the queue is cut to size, so newer targets still come up
+        queue = [row for row in self.db.pending_queue(10_000) if not skip_known(row["url"])][:limit * 3]
+        for row in queue:
+            if done >= limit or attempts >= max_attempts:
                 return results
+            seen.add(row["domain"])
             handle(row["url"], row["source"], None)
 
-        seen: set[str] = set()  # dry runs record nothing, so also dedupe within this run
         streams = [p.iter_leads() for p in build_providers(self.settings, source)]
         prefer = parse_preferences(self.settings.prefer_regions)
         leads = (ranked_interleave(streams, lambda lead: region_rank(lead.regions, prefer))
                  if prefer else interleave(streams))
         for lead in leads:
-            if drafted >= limit or attempts >= max_attempts:
+            if done >= limit or attempts >= max_attempts:
                 return results
             try:
                 domain = domain_of(lead.url)
             except ValueError:
                 continue
-            if domain in seen or self.db.is_known(domain):
+            if domain in seen or self.db.is_known(domain) or (known is not None and known(domain)):
                 continue
             seen.add(domain)
             if lead.founders_url:
