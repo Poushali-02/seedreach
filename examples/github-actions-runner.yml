@@ -93,6 +93,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}  # optional crawlers: empty means off
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           YC_REGIONS: ${{ vars.YC_REGIONS }}            # optional repo variables, e.g. India,Remote
           PREFER_REGIONS: ${{ vars.PREFER_REGIONS }}
           # Optional repo variable: 1 lists new internships from your job-alert emails in the digest.

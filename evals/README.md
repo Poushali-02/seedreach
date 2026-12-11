@@ -64,3 +64,15 @@ scored 70% and then 53% "ready to send" on two single runs. So:
 - The lists are steadier than the percentages and matter more, because a skip is permanent:
   **software skipped** and **startups skipped large** must stay empty.
 - Five runs of 30 pages is 150 model calls. Gemini's free tier allows 500 a day, shared with your real runs.
+
+## 6. Coverage: is the founder in the text at all?
+
+```bash
+python -m evals.coverage --unnamed 25   # real companies where no founder was found: plain read vs Firecrawl/Tavily
+python -m evals.coverage                # the labelled companies: saved pages vs a fresh read
+```
+
+No model is involved. If a founder's name isn't in the text seedreach reads, no prompt can find them, so this
+measures the reading step on its own. `--unnamed` reads each site twice (the plain scraper, then with the paid
+helpers whose keys are set) and counts sites whose text names someone as a founder; it also reports the paid
+calls used. A gain here is a chance for the model, not a guarantee: check it with a few real runs.
