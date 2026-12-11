@@ -6,6 +6,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Added
+- `python -m evals.outcomes`: what happened after the drafts, read from the tracker's stages in your own
+  database. Bounce rate (of emails that left the mailbox) and reply rate (of emails delivered), split by where
+  the address came from, lead source, greeting and month, plus where skipped companies are lost. Read-only; no
+  answer key needed.
 - Research without drafting, for programs that write the message themselves: `Pipeline.find(url)` and
   `Pipeline.find_leads(limit, source)` return a `Finding` (company, summary, hook, founder, the address and
   how far to trust it, open role, size, LinkedIn note) with the same checks as `run`, and draft nothing.
