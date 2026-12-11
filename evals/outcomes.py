@@ -25,13 +25,16 @@ LATER_STAGES = ("interview", "offer", "closed")  # set by hand with `mark`, afte
 
 def _replied(r: sqlite3.Row) -> bool:
     # a company moved on to interview or offer still replied; replied_at stays set when the stage moves on
-    if r["stage"] == "bounced":  # a bounce is never a reply, even if replied_at was set before a correction
+    # the stage wins over old timestamps: `mark` can correct a company back, and never clears them
+    if r["stage"] in ("bounced", "sent", "draft gone"):
         return False
     return bool(r["replied_at"]) or r["stage"] in ("replied", "interview", "offer")
 
 
 def _sent(r: sqlite3.Row) -> bool:
     """The email left the mailbox, whatever stage the company is at now."""
+    if r["stage"] == "draft gone":  # corrected to "draft gone": not known to have left the mailbox
+        return False
     return r["stage"] in ("sent", "bounced") or bool(r["sent_at"]) or _replied(r)
 SMALL = 10  # below this many, a rate is shown but marked as too few to trust
 

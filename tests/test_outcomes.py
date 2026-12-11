@@ -101,3 +101,14 @@ def test_a_bounce_is_never_a_reply(tmp_path: Path):
     a = analyse(db)
     assert a["overall"] == {"drafted": 1, "sent": 1, "bounced": 1, "replied": 0, "delivered": 0}
     assert a["replied"] == []
+
+
+def test_a_stage_corrected_with_mark_wins_over_old_timestamps(tmp_path: Path):
+    db = _db(tmp_path, [("a.dev", "hn", "Ada", "mailto (on site)", "drafted", None, "sent", "2026-11-02"),
+                        ("b.dev", "hn", "Bo", "mailto (on site)", "drafted", None, "draft gone", "2026-11-02")])
+    conn = sqlite3.connect(db)
+    with conn:  # both had sent_at and replied_at before being corrected
+        conn.execute("UPDATE companies SET sent_at = '2026-11-02', replied_at = '2026-11-05'")
+    conn.close()
+    a = analyse(db)
+    assert a["overall"] == {"drafted": 2, "sent": 1, "bounced": 0, "replied": 0, "delivered": 1}
