@@ -78,7 +78,7 @@ Edit `profile.json`. It is git-ignored, so your details stay on your machine.
 | `projects` | yes | Paragraphs per company domain: `DevTools`, `Fintech`, `AI Agents`, `B2B SaaS`, and a required `Other` fallback. Short emails use the **first sentence of the first paragraph**, so make that sentence your strongest proof (e.g. `I built Angizo (1st prize, Hexafalls 2026), ...`). |
 | `keywords` | no | Your own topics, e.g. `{"Sports": ["sport", "cricket"]}` with a `"Sports"` entry under `projects`. When one of the words is in what the company does (whole words, plurals too), that entry is used instead of the domain's, and the company is never skipped as "not software". Use it where your experience beats a project, e.g. an internship in that field. |
 | `portfolio`, `github`, `linkedin`, `resume`, `phone` | no | Shown at the bottom. Blank ones are left out. |
-| `subject` | no | Subject line; `{company}` is replaced with the company name. |
+| `subject` | no | Fallback subject line, used only when the model gives no usable subject for a company (each company normally gets its own, about their product); `{company}` is replaced with the company name. |
 | `closing` | no | The closing line before your links. (long emails) |
 | `email_style` | no | `short` (default, about 100–130 words: opener, who you are, one project, one ask, two links and your resume) or `long` (every section above). |
 | `ask` | no | The short email's last line; `{company}` is replaced. Default: *Would you be open to a remote intern at {company}? I'd be glad to start with a short trial task.* |
@@ -292,7 +292,8 @@ notes across monorepo packages. Would love to connect.
 - **Product Hunt**: reads the public feed and follows each post's outbound link. Best effort: Product Hunt
   sometimes blocks scrapers, in which case this source yields nothing.
 - **Extraction**: the LLM must return JSON matching a Pydantic schema (company, summary, domain, founder
-  name, one-sentence technical hook). Invalid output is retried once, and busy errors are retried with
+  name, one-sentence technical hook). A company worth writing to then gets its own subject line from a
+  separate small prompt. Invalid output is retried once, and busy errors are retried with
   backoff. Founder names are only taken if the site states them (About and Team pages are fetched too).
 - **Company size (optional, with an Apollo key)**: before reading a site, seedreach asks Apollo how many
   people the company has and skips anything over `MAX_EMPLOYEES` (100 by default), so a large company costs

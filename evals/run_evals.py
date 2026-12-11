@@ -21,6 +21,7 @@ from typing import Any, Callable, Optional
 from seedreach.config import get_settings
 from seedreach.intelligence.extractor import ExtractionError, Extractor
 from seedreach.intelligence.scraper import ScrapedPage
+from seedreach.intelligence.subject import write_subject
 from seedreach.utils import domain_of
 
 from evals.snapshot import DATA, read_csv
@@ -28,6 +29,10 @@ from evals.snapshot import DATA, read_csv
 _LEGAL_SUFFIX = re.compile(r"\b(inc|llc|ltd|gmbh|oy|ab|corp|co|technologies)\b\.?", re.I)
 _FLATTERY = re.compile(r"\b(i love|impressive|amazing|exciting)\b", re.I)
 _SENTENCE_END = re.compile(r"[.!?](\s|$)")
+_WORD = re.compile(r"[a-z][a-z0-9+#.-]{3,}")
+# words too common to show that a subject and a hook are about the same thing
+_COMMON = {"with", "your", "their", "from", "that", "this", "into", "across", "about", "handle", "handles",
+           "curious", "noticed", "using", "uses", "while", "when", "which", "what", "they", "them", "were"}
 
 
 def load_labels(path: Path) -> list[dict[str, str]]:
@@ -79,6 +84,35 @@ def hook_rule_problems(hook: str) -> list[str]:
     return problems
 
 
+def subject_rule_problems(subject: Optional[str], company: str) -> list[str]:
+    """The subject rules that need no judgement. None means the model gave none the extractor would keep,
+    so the email falls back to profile.subject."""
+    if not subject:
+        return ["none usable (falls back to profile.subject)"]
+    problems = []
+    words = subject.split()
+    if not 3 <= len(words) <= 8:
+        problems.append(f"{len(words)} words (3 to 8 wanted)")
+    if norm_name(subject) == norm_name(company):
+        problems.append("only the company name")
+    if subject.isupper():
+        problems.append("all capitals")
+    return problems
+
+
+def _content_words(text: str, company: str) -> set[str]:
+    skip = _COMMON | set(_WORD.findall(company.lower()))
+    return {w.rstrip(".") for w in _WORD.findall(text.lower())} - skip
+
+
+def subject_on_topic(subject: Optional[str], hook: str, summary: str, company: str) -> Optional[bool]:
+    """A rough check that the subject is about what the hook asks (or what the company does): they share at
+    least one content word. None when there is no subject to check."""
+    if not subject:
+        return None
+    return bool(_content_words(subject, company) & (_content_words(hook, company) | _content_words(summary, company)))
+
+
 def score_row(label: dict[str, str], pred: Optional[dict[str, Any]], hook_ok: Optional[bool]) -> dict[str, Any]:
     """Compare one model answer with the answer key. hook_ok is the human verdict when it applies."""
     if pred is None:
@@ -97,6 +131,13 @@ def score_row(label: dict[str, str], pred: Optional[dict[str, Any]], hook_ok: Op
         ),
         "hook_rule_problems": hook_rule_problems(pred.get("personalized_hook", "")),
         "hook_ok": hook_ok,
+        # #106: the per-company subject line (not part of "sendable": a fallback subject still sends).
+        # Answers saved before #106 have no subject_line at all; they are left out of the subject metrics.
+        "subject_scored": "subject_line" in pred,
+        "subject": pred.get("subject_line"),
+        "subject_problems": subject_rule_problems(pred.get("subject_line"), label["company_name"]),
+        "subject_on_topic": subject_on_topic(pred.get("subject_line"), pred.get("personalized_hook", ""),
+                                             pred.get("one_line_summary", ""), label["company_name"]),
         "flagged_not_company": pred.get("page_type", "company") != "company",
         # labels.csv may have a business_type column; blank means software, like the model's default
         "is_software": (label.get("business_type") or "software").lower() == "software",
@@ -126,6 +167,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     on_site = [r for r in scored if r["right_website"]]
     founders = Counter(r["founder"] for r in on_site)
     judged = [r for r in on_site if r["hook_ok"] is not None]
+    subj = [r for r in on_site if r.get("subject_scored")]  # answers that had a subject to score
     return {
         "rows": len(results),
         "failed_calls": len(results) - len(scored),
@@ -140,6 +182,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
         "invented_founder": pct(founders["invented"], len(on_site)),
         "hook_rules_ok": pct(sum(not r["hook_rule_problems"] for r in on_site), len(on_site)),
         "hook_grounded": pct(sum(r["hook_ok"] for r in judged), len(judged)),
+        "subject_given": pct(sum(bool(r["subject"]) for r in subj), len(subj)),
+        "subject_rules_ok": pct(sum(not r["subject_problems"] for r in subj), len(subj)),
+        "subject_on_topic": pct(sum(bool(r["subject_on_topic"]) for r in subj if r["subject"]),
+                                sum(bool(r["subject"]) for r in subj)),
+        "subject_off": [f"{r['domain']}: {r['subject']!r} ({'; '.join(r['subject_problems']) or 'off topic'})"
+                        for r in subj if r["subject_problems"] or r["subject_on_topic"] is False],
         "sendable": pct(sum(r["sendable"] for r in scored), len(scored)),
         # #46: software startups the model would skip (must stay 0), and non-software ones it catches
         "software_skipped": [r["domain"] for r in on_site if r["is_software"] and not r["pred_software"]],
@@ -177,7 +225,10 @@ def score_live(labels: list[dict[str, str]], pages_dir: Path, extractor: Extract
         page = ScrapedPage(**snap["page"])
         for run in runs:
             try:
-                pred: Optional[dict[str, Any]] = extractor.extract(page, hints.get(label["domain"])).model_dump()
+                company = extractor.extract(page, hints.get(label["domain"]))
+                pred: Optional[dict[str, Any]] = company.model_dump()
+                # the subject comes from its own small prompt (#106), asked here for every company so it can be scored
+                pred["subject_line"] = write_subject(extractor, company)
             except ExtractionError:
                 pred = None
             run.append(score_row(label, pred, None))
@@ -208,6 +259,9 @@ def print_report(summary: dict[str, Any], title: str) -> None:
         f"  invented founder       {summary['invented_founder']}%",
         f"  hook follows rules     {summary['hook_rules_ok']}%",
         f"  hook grounded (human)  {summary['hook_grounded']}%" if summary["hook_grounded"] is not None else "",
+        f"  subject given          {summary['subject_given']}%" if summary["subject_given"] is not None else "",
+        f"  subject follows rules  {summary['subject_rules_ok']}%" if summary["subject_rules_ok"] is not None else "",
+        f"  subject on topic       {summary['subject_on_topic']}%" if summary["subject_on_topic"] is not None else "",
         f"  wrong website caught   {summary['wrong_website_caught']}%   "
         f"(company sites wrongly flagged: {summary['company_site_flagged']})",
         f"  software skipped       {len(summary['software_skipped'])}   {summary['software_skipped'] or ''}",
@@ -219,6 +273,8 @@ def print_report(summary: dict[str, Any], title: str) -> None:
     ]
     if summary["domain_confusions"]:
         lines.append(f"  domain mix-ups         {summary['domain_confusions']}")
+    if summary["subject_off"]:
+        lines.append("  subjects to look at    " + "\n                         ".join(summary["subject_off"]))
     print("\n".join(line for line in lines if line))
 
 
@@ -232,7 +288,8 @@ def spread(runs: list[dict[str, Any]]) -> str:
         line("founder correct", [r["founder_correct"] for r in runs]),
         line("invented founders", [r["founder_outcomes"].get("invented", 0) for r in runs], unit=""),
         line("core domain", [r["core_domain"] for r in runs]),
-    ])
+    ] + ([line("subject follows rules", [r["subject_rules_ok"] or 0 for r in runs])]  # runs from before #106 have none
+         if all(r.get("subject_rules_ok") is not None for r in runs) else []))
 
 
 def main() -> None:

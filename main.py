@@ -78,7 +78,9 @@ def _report(result: Result) -> None:
     to = f" -> {result.to}" if result.to else ""
     console.print(f"[{style}]{result.outcome.upper():9}[/{style}] {result.domain}{to}  [dim]{result.detail}[/dim]")
     if result.draft and "dry run" in result.detail:
-        console.print(Panel(result.draft.body, title=f"Subject: {result.draft.subject}", expand=False))
+        # the subject (and body) can come from the model: escape them so "[" isn't read as Rich markup
+        console.print(Panel(escape(result.draft.body), title=escape(f"Subject: {result.draft.subject}"),
+                            expand=False))
     if result.linkedin and result.outcome in ("drafted", "skipped") and "dry run" in result.detail:
         console.print(Panel(escape(result.linkedin.note), expand=False,
                             title=f"LinkedIn note ({len(result.linkedin.note)} characters)"))
@@ -113,7 +115,7 @@ def _run_stats(traces: list[Trace]) -> None:
     )
     cut = [t.domain for t in traces if t.truncated]
     unseen = [t.domain for t in traces if t.founder_in_text is False]
-    retried = [t.domain for t in traces if t.llm_calls > 1]
+    retried = [t.domain for t in traces if t.retried]  # not llm_calls > 1: a draft makes 2 calls
     for label, domains in (("text cut at the length limit", cut), ("founder name not on the page", unseen),
                            ("LLM output retried", retried)):
         if domains:

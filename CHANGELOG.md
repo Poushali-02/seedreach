@@ -6,6 +6,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Added
+- A subject line for each company: a few words about their product or the engineering question in the hook
+  (for example "Timeline sync with coding agents"), never job-ad wording. It comes from a separate small
+  prompt that sees only the name, summary and hook, and runs only for a company with a trusted address, so
+  it can't change any skip (inside the extraction prompt it made the model call more startups large). A
+  subject that mentions an internship, job or role, runs over 70 characters or is missing is dropped, and
+  `profile.subject` is used instead. The evals score it.
 - `python -m evals.outcomes`: what happened after the drafts, read from the tracker's stages in your own
   database. Bounce rate (of emails that left the mailbox) and reply rate (of emails delivered), split by where
   the address came from, lead source, greeting and month, plus where skipped companies are lost. Read-only; no

@@ -87,6 +87,54 @@ def test_generator_greeting_and_empty_optional_fields():
         assert "Phone" not in body and body.rstrip().endswith("Alex Example")  # phone is blank in the example
 
 
+def test_each_company_gets_its_own_subject_when_there_is_a_usable_one():
+    own = generate_email(_company("DevTools"), PROFILE, subject="Release notes across monorepo packages")
+    assert own.subject == "Release notes across monorepo packages"
+    fallback = generate_email(_company("DevTools"), PROFILE)  # no subject: the profile's
+    assert fallback.subject == PROFILE.subject.replace("{company}", "Shiplog")
+
+
+def test_the_subject_prompt_is_separate_and_never_fails_research():
+    from seedreach.intelligence.extractor import CompanyProfile, ExtractionError
+    from seedreach.intelligence.subject import SYSTEM_PROMPT, SubjectLine, write_subject
+
+    assert "subject_line" not in CompanyProfile.model_fields  # the extraction prompt has no subject (#106)
+    seen = {}
+
+    class Ask:
+        def ask(self, user, system, schema, tool):
+            seen.update(user=user, system=system, schema=schema)
+            return SubjectLine(subject_line="Release notes across monorepo packages")
+
+    company = _company("DevTools")
+    assert write_subject(Ask(), company) == "Release notes across monorepo packages"
+    assert seen["system"] == SYSTEM_PROMPT and seen["schema"] is SubjectLine
+    assert company.personalized_hook in seen["user"] and "<website>" not in seen["user"]  # never the site
+
+    class Down:
+        def ask(self, *a):
+            raise ExtractionError("busy")
+
+    assert write_subject(Down(), company) is None  # the email falls back to profile.subject
+
+
+@pytest.mark.parametrize("given, kept", [
+    ("Timeline sync with CLI agents", "Timeline sync with CLI agents"),
+    ('"**Webhook retries at Acme**"', "Webhook retries at Acme"),  # quotes and markdown removed
+    ("Internal tooling for agents", "Internal tooling for agents"),  # "Internal" is not "intern"
+    ("Remote backend internship at Acme", None),  # reads like a job ad: the profile's subject is used
+    ("Quick question about the role", None),
+    ("x" * 80, None),
+    ("Two\nlines", None),
+    ("", None),
+    (None, None),
+])
+def test_subject_lines_that_break_the_rules_fall_back(given, kept):
+    from seedreach.intelligence.subject import SubjectLine
+
+    assert SubjectLine(subject_line=given).subject_line == kept
+
+
 def test_short_email_is_short_with_one_project_and_one_ask():
     from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence
 
@@ -898,6 +946,12 @@ def _traced_pipeline(tmp_path: Path, founder_text: str):
             self.usage = Usage(calls=1, input_tokens=900, output_tokens=40)
             return _company("DevTools")
 
+        def ask(self, user, system, schema, tool):  # the separate subject prompt
+            from seedreach.intelligence.subject import SubjectLine
+
+            self.usage = Usage(calls=1, input_tokens=60, output_tokens=10)
+            return SubjectLine(subject_line="Release notes across monorepo packages")
+
     pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
     pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), Database(tmp_path / "t.db"), False, False
     pipe.founder_pages, pipe.yc_client = {}, None
@@ -1069,12 +1123,12 @@ def test_pipeline_records_a_trace_per_company(tmp_path: Path):
 
     (t,) = pipe.traces
     assert (t.domain, t.outcome, t.pages, t.truncated, t.llm_calls, t.input_tokens) == (
-        "useshiplog.com", "drafted", 2, True, 1, 900)
+        "useshiplog.com", "drafted", 2, True, 2, 960)  # extraction + the separate subject call
     assert t.founder_in_text is True and t.email_source == "heuristic (pattern from site)"
-    assert set(t.ms) == {"scrape", "extract", "email", "draft"}
+    assert set(t.ms) == {"scrape", "extract", "email", "subject", "draft"}
 
     (run,) = pipe.db.recent_runs()
-    assert (run["companies"], run["drafted"], run["input_tokens"], run["truncated"]) == (1, 1, 900, 1)
+    assert (run["companies"], run["drafted"], run["input_tokens"], run["truncated"]) == (1, 1, 960, 1)  # + subject call
 
 
 def test_trace_flags_a_founder_the_page_never_names(tmp_path: Path):
@@ -2472,3 +2526,66 @@ def test_run_and_track_send_reply_alerts_and_brief_shows_them(tmp_path: Path, mo
     assert out.exit_code == 0 and "Ada at Useshiplog replied" in out.output and len(seen) == calls
     out = runner.invoke(main.app, ["brief", "useshiplog.com", "--new"])
     assert out.exit_code == 0 and "Fresh take." in out.output
+
+
+def test_a_model_written_subject_with_brackets_prints_in_the_dry_run_preview(capsys):
+    import main
+    from seedreach.outreach.generator import EmailDraft
+    from seedreach.pipeline import Result
+
+    draft = EmailDraft(subject="Sync for [/v2] timelines", body="Hi [team],\n")
+    main._report(Result("acme.dev", "drafted", "dry run (mailto: on site)", draft, "ada@acme.dev"))
+    out = capsys.readouterr().out
+    assert "Sync for [/v2] timelines" in out and "Hi [team]," in out  # shown as written, not read as markup
+
+
+def test_eval_scores_subject_lines():
+    from evals.run_evals import subject_on_topic, subject_rule_problems
+
+    assert subject_rule_problems("Timeline sync with coding agents", "Cardboard") == []
+    assert subject_rule_problems(None, "Cardboard") == ["none usable (falls back to profile.subject)"]
+    assert "only the company name" in subject_rule_problems("Cardboard", "Cardboard")
+    assert "2 words (3 to 8 wanted)" in subject_rule_problems("Timeline sync", "Cardboard")
+    hook = "I was curious how you keep the timeline in sync when coding agents edit it."
+    assert subject_on_topic("Timeline sync with coding agents", hook, "An AI video editor.", "Cardboard") is True
+    assert subject_on_topic("Scaling payments for banks", hook, "An AI video editor.", "Cardboard") is False
+    assert subject_on_topic(None, hook, "", "Cardboard") is None
+
+
+def test_answers_saved_before_subject_lines_are_left_out_of_subject_scores():
+    from evals.run_evals import score_row, summarize
+
+    label = {"domain": "acme.dev", "company_name": "Acme", "core_domain": "DevTools",
+             "founder_first_name": "Ada", "founder_last_name": ""}
+    old = {"company_name": "Acme", "core_domain": "DevTools", "founder_first_name": "Ada",
+           "personalized_hook": "I was curious how Acme diffs release notes."}  # no subject_line key
+    summary = summarize([score_row(label, old, None)])
+    assert summary["subject_given"] is None and summary["subject_rules_ok"] is None and summary["subject_off"] == []
+    new = summarize([score_row(label, {**old, "subject_line": "Release note diffs"}, None)])
+    assert new["subject_given"] == 100.0
+
+
+def test_subjects_with_plural_job_words_or_only_the_name_fall_back():
+    from seedreach.intelligence.subject import SubjectLine, write_subject
+
+    assert SubjectLine(subject_line="Engineering positions at Acme").subject_line is None
+    assert SubjectLine(subject_line="Summer applications").subject_line is None
+
+    class Says:
+        def __init__(self, text):
+            self.text = text
+
+        def ask(self, *a):
+            return SubjectLine(subject_line=self.text)
+
+    shiplog = _company("DevTools")  # company_name "Shiplog"
+    assert write_subject(Says("Shiplog"), shiplog) is None
+    assert write_subject(Says("SHIPLOG!"), shiplog) is None
+    assert write_subject(Says("Shiplog release diffs"), shiplog) == "Shiplog release diffs"
+
+
+def test_a_normal_draft_is_not_reported_as_retried(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded Shiplog.")
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+    t = pipe.traces[-1]
+    assert t.llm_calls == 2 and t.retried is False  # extraction + subject, neither asked twice
