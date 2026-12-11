@@ -951,6 +951,7 @@ def test_a_research_only_pipeline_refuses_to_draft(tmp_path: Path):
 def test_find_leads_stops_at_the_limit_and_skips_what_the_caller_knows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from types import SimpleNamespace as NS
     import seedreach.pipeline as pipeline
+    from seedreach.enrichment.email_finder import EmailResult
     from seedreach.sourcing.base import Lead
 
     urls = ["https://one.dev", "https://two.dev", "https://three.dev", "https://four.dev"]
@@ -958,10 +959,64 @@ def test_find_leads_stops_at_the_limit_and_skips_what_the_caller_knows(tmp_path:
     monkeypatch.setattr(pipeline, "build_providers", lambda settings, names: [source])
     pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded it.")
     pipe.scraper = NS(fetch=_lead_page)
+    pipe.finder = NS(find=lambda domain, *a: EmailResult(f"ada@{domain}", "heuristic", "pattern from site"))
     found = pipe.find_leads(2, known=lambda domain: domain == "one.dev")
     assert [f.domain for f in found] == ["two.dev", "three.dev"]
     assert all(isinstance(f, pipeline.Finding) for f in found)
     assert pipe.db.status_of("two.dev") is None  # found, not drafted
+
+
+def test_find_leads_returns_each_company_and_each_address_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace as NS
+    import seedreach.pipeline as pipeline
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.sourcing.base import Lead
+
+    urls = ["https://queued.dev", "https://two.dev", "https://three.dev"]  # queued.dev is also queued
+    source = NS(iter_leads=lambda: iter(Lead(u, "hn") for u in urls))
+    monkeypatch.setattr(pipeline, "build_providers", lambda settings, names: [source])
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded it.")
+    pipe.scraper = NS(fetch=_lead_page)
+    pipe.db.queue("queued.dev", "https://queued.dev", "manual")
+    same = {"queued.dev": "ada@queued.dev", "two.dev": "team@shared.dev", "three.dev": "team@shared.dev"}
+    pipe.finder = NS(find=lambda domain, *a: EmailResult(same[domain], "heuristic", "pattern from site"))
+    found = pipe.find_leads(5)
+    assert [f.domain for f in found] == ["queued.dev", "two.dev"]  # queued once; three.dev shares two.dev's address
+
+
+def test_find_leads_reaches_newer_queued_targets_past_known_ones(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace as NS
+    import seedreach.pipeline as pipeline
+    from seedreach.enrichment.email_finder import EmailResult
+
+    monkeypatch.setattr(pipeline, "build_providers", lambda settings, names: [])
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded it.")
+    pipe.scraper = NS(fetch=_lead_page)
+    pipe.finder = NS(find=lambda domain, *a: EmailResult(f"ada@{domain}", "heuristic", "pattern from site"))
+    for i in range(5):  # oldest first; the first four are already with the caller
+        pipe.db.queue(f"q{i}.dev", f"https://q{i}.dev", "manual")
+    found = pipe.find_leads(1, known=lambda domain: domain != "q4.dev")
+    assert [f.domain for f in found] == ["q4.dev"]
+
+
+def test_draft_checks_never_twice_again(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded Shiplog.")
+    found = pipe.find("https://useshiplog.com", "hn")
+    assert pipe.draft(found).outcome == "drafted"
+    assert pipe.draft(found).outcome == "duplicate"  # same company again: no second Gmail draft
+    other = pipe.find("https://useshiplog.com", "hn", force=True)
+    assert other.outcome == "duplicate"  # research also refuses it now
+
+
+def test_a_research_only_pipeline_never_touches_the_mailbox(tmp_path: Path):
+    from types import SimpleNamespace as NS
+
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded Shiplog.")
+    pipe.drafting = False
+    pipe.settings = Settings(track_mailbox=True, job_alerts=True)
+    pipe.can_read_mail = True
+    pipe.gmail = NS()  # any Gmail call would fail with AttributeError
+    assert pipe.track() == [] and pipe.follow_up() == [] and pipe.job_alerts() == []
 
 
 def _lead_page(url: str):

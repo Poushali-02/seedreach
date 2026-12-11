@@ -375,6 +375,12 @@ class Pipeline:
         about = dict(company=found.company.company_name, founder=found.founder, role=found.role,
                      apply_url=found.apply_url, role_posted=found.role_posted, size=found.size,
                      linkedin=found.linkedin)
+        # research may have run a while ago (or twice): check "never contact anyone twice" again before Gmail
+        if self.db.status_of(domain) == "drafted":
+            return Result(domain, "duplicate", "already drafted")
+        if self.db.email_taken(email.email):
+            return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
+                                      company_name=found.company.company_name, founder_name=found.founder), **about)
         draft = generate_email(found.company, self.profile, role=found.role)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
@@ -399,13 +405,13 @@ class Pipeline:
 
     def track(self) -> list[Change]:
         """Update where each drafted company stands: sent, replied or bounced (#18). Never fails the run."""
-        if not self.settings.track_mailbox:
+        if not self.drafting or not self.settings.track_mailbox:  # drafting=False never touches Gmail
             return []
         return update_stages(self.db, self.gmail, can_read=self.can_read_mail)
 
     def follow_up(self) -> list[FollowUp]:
         """Draft follow-ups for companies emailed a while ago with no reply (#17). Needs read access."""
-        if not (self.settings.track_mailbox and self.can_read_mail):
+        if not (self.drafting and self.settings.track_mailbox and self.can_read_mail):
             return []
         return draft_followups(self.db, self.gmail, self.profile, self.settings.follow_up_after_days,
                                self.settings.follow_ups_per_run)
@@ -415,7 +421,7 @@ class Pipeline:
 
         A problem reading mail is logged and gives an empty list: alerts must never fail a run.
         """
-        if not self.settings.job_alerts:
+        if not self.drafting or not self.settings.job_alerts:
             return []
         try:
             emails = self.gmail.messages(gmail_query(self.settings.job_alert_days), 30)
@@ -450,6 +456,8 @@ class Pipeline:
               success: Callable[[Finding | Result], bool], on_result: Optional[Callable] = None,
               known: Optional[Callable[[str], bool]] = None) -> list[Finding | Result]:
         results: list[Finding | Result] = []
+        seen: set[str] = set()  # domains handled in this call (dry runs and Findings record nothing)
+        emails: set[str] = set()  # addresses already returned in this call: one Finding per address
         done = 0
         attempts, max_attempts = 0, limit * 6  # bound LLM spend on unproductive leads
 
@@ -457,6 +465,10 @@ class Pipeline:
             nonlocal done, attempts
             attempts += 1
             out = step(url, src, hint)
+            if isinstance(out, Finding):
+                if out.email.email.lower() in emails:  # another company in this batch already has this address
+                    return
+                emails.add(out.email.email.lower())
             if isinstance(out, Result) and out.outcome == "duplicate":
                 attempts -= 1  # free: no network or LLM cost
                 return
@@ -471,13 +483,14 @@ class Pipeline:
             except ValueError:
                 return False
 
-        for row in self.db.pending_queue(limit * 3):
+        # the caller's known companies are left out before the queue is cut to size, so newer targets still come up
+        queue = [row for row in self.db.pending_queue(10_000) if not skip_known(row["url"])][:limit * 3]
+        for row in queue:
             if done >= limit or attempts >= max_attempts:
                 return results
-            if not skip_known(row["url"]):
-                handle(row["url"], row["source"], None)
+            seen.add(row["domain"])
+            handle(row["url"], row["source"], None)
 
-        seen: set[str] = set()  # dry runs record nothing, so also dedupe within this run
         streams = [p.iter_leads() for p in build_providers(self.settings, source)]
         prefer = parse_preferences(self.settings.prefer_regions)
         leads = (ranked_interleave(streams, lambda lead: region_rank(lead.regions, prefer))
