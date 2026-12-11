@@ -90,3 +90,14 @@ def test_a_path_with_a_hash_is_still_opened_read_only(tmp_path: Path):
     before = sorted(p.name for p in folder.iterdir())
     assert analyse(db)["overall"]["sent"] == 1
     assert sorted(p.name for p in folder.iterdir()) == before and not (tmp_path / "data ").exists()
+
+
+def test_a_bounce_is_never_a_reply(tmp_path: Path):
+    db = _db(tmp_path, [("a.dev", "hn", "Ada", "mailto (on site)", "drafted", None, "bounced", "2026-11-02")])
+    conn = sqlite3.connect(db)
+    with conn:  # marked replied first, then corrected to bounced
+        conn.execute("UPDATE companies SET replied_at = '2026-11-05' WHERE domain = 'a.dev'")
+    conn.close()
+    a = analyse(db)
+    assert a["overall"] == {"drafted": 1, "sent": 1, "bounced": 1, "replied": 0, "delivered": 0}
+    assert a["replied"] == []

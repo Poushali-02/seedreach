@@ -25,6 +25,8 @@ LATER_STAGES = ("interview", "offer", "closed")  # set by hand with `mark`, afte
 
 def _replied(r: sqlite3.Row) -> bool:
     # a company moved on to interview or offer still replied; replied_at stays set when the stage moves on
+    if r["stage"] == "bounced":  # a bounce is never a reply, even if replied_at was set before a correction
+        return False
     return bool(r["replied_at"]) or r["stage"] in ("replied", "interview", "offer")
 
 
