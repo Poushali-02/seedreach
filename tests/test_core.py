@@ -87,11 +87,35 @@ def test_generator_greeting_and_empty_optional_fields():
         assert "Phone" not in body and body.rstrip().endswith("Alex Example")  # phone is blank in the example
 
 
-def test_each_company_gets_its_own_subject_when_the_model_gives_a_usable_one():
-    own = generate_email(_company("DevTools", subject_line="Release notes across monorepo packages"), PROFILE)
+def test_each_company_gets_its_own_subject_when_there_is_a_usable_one():
+    own = generate_email(_company("DevTools"), PROFILE, subject="Release notes across monorepo packages")
     assert own.subject == "Release notes across monorepo packages"
-    fallback = generate_email(_company("DevTools"), PROFILE)  # no subject from the model: the profile's
+    fallback = generate_email(_company("DevTools"), PROFILE)  # no subject: the profile's
     assert fallback.subject == PROFILE.subject.replace("{company}", "Shiplog")
+
+
+def test_the_subject_prompt_is_separate_and_never_fails_research():
+    from seedreach.intelligence.extractor import CompanyProfile, ExtractionError
+    from seedreach.intelligence.subject import SYSTEM_PROMPT, SubjectLine, write_subject
+
+    assert "subject_line" not in CompanyProfile.model_fields  # the extraction prompt has no subject (#106)
+    seen = {}
+
+    class Ask:
+        def ask(self, user, system, schema, tool):
+            seen.update(user=user, system=system, schema=schema)
+            return SubjectLine(subject_line="Release notes across monorepo packages")
+
+    company = _company("DevTools")
+    assert write_subject(Ask(), company) == "Release notes across monorepo packages"
+    assert seen["system"] == SYSTEM_PROMPT and seen["schema"] is SubjectLine
+    assert company.personalized_hook in seen["user"] and "<website>" not in seen["user"]  # never the site
+
+    class Down:
+        def ask(self, *a):
+            raise ExtractionError("busy")
+
+    assert write_subject(Down(), company) is None  # the email falls back to profile.subject
 
 
 @pytest.mark.parametrize("given, kept", [
@@ -106,7 +130,9 @@ def test_each_company_gets_its_own_subject_when_the_model_gives_a_usable_one():
     (None, None),
 ])
 def test_subject_lines_that_break_the_rules_fall_back(given, kept):
-    assert _company("DevTools", subject_line=given).subject_line == kept
+    from seedreach.intelligence.subject import SubjectLine
+
+    assert SubjectLine(subject_line=given).subject_line == kept
 
 
 def test_short_email_is_short_with_one_project_and_one_ask():
@@ -920,6 +946,12 @@ def _traced_pipeline(tmp_path: Path, founder_text: str):
             self.usage = Usage(calls=1, input_tokens=900, output_tokens=40)
             return _company("DevTools")
 
+        def ask(self, user, system, schema, tool):  # the separate subject prompt
+            from seedreach.intelligence.subject import SubjectLine
+
+            self.usage = Usage(calls=1, input_tokens=60, output_tokens=10)
+            return SubjectLine(subject_line="Release notes across monorepo packages")
+
     pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
     pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), Database(tmp_path / "t.db"), False, False
     pipe.founder_pages, pipe.yc_client = {}, None
@@ -1091,12 +1123,12 @@ def test_pipeline_records_a_trace_per_company(tmp_path: Path):
 
     (t,) = pipe.traces
     assert (t.domain, t.outcome, t.pages, t.truncated, t.llm_calls, t.input_tokens) == (
-        "useshiplog.com", "drafted", 2, True, 1, 900)
+        "useshiplog.com", "drafted", 2, True, 2, 960)  # extraction + the separate subject call
     assert t.founder_in_text is True and t.email_source == "heuristic (pattern from site)"
-    assert set(t.ms) == {"scrape", "extract", "email", "draft"}
+    assert set(t.ms) == {"scrape", "extract", "email", "subject", "draft"}
 
     (run,) = pipe.db.recent_runs()
-    assert (run["companies"], run["drafted"], run["input_tokens"], run["truncated"]) == (1, 1, 900, 1)
+    assert (run["companies"], run["drafted"], run["input_tokens"], run["truncated"]) == (1, 1, 960, 1)  # + subject call
 
 
 def test_trace_flags_a_founder_the_page_never_names(tmp_path: Path):

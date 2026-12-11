@@ -17,6 +17,7 @@ from seedreach.enrichment.company_facts import CompanyFactsClient
 from seedreach.enrichment.job_boards import JobBoardChecker
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
 from seedreach.intelligence.scraper import ScrapeError, Scraper
+from seedreach.intelligence.subject import write_subject
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from seedreach.profile import load_profile
@@ -81,6 +82,7 @@ class Finding:
     role_posted: Optional[date] = None
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
     linkedin: Optional[LinkedInText] = None
+    subject: Optional[str] = None  # this company's own subject line; None: the email uses profile.subject
 
     def to_dict(self) -> dict[str, object]:
         """Plain JSON-ready data, for callers outside Python's type system (an MCP tool result, say)."""
@@ -88,7 +90,7 @@ class Finding:
             "domain": self.domain, "url": self.url, "source": self.source,
             "company": self.company.company_name, "summary": self.company.one_line_summary,
             "core_domain": self.company.core_domain, "stage": self.company.stage,
-            "hook": self.company.personalized_hook, "subject_line": self.company.subject_line,
+            "hook": self.company.personalized_hook, "subject_line": self.subject,
             "founder": self.founder,
             "email": self.email.email, "email_source": self.email.source, "email_confidence": self.email.confidence,
             "role": self.role, "apply_url": self.apply_url,
@@ -364,8 +366,16 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return skip(f"email {email.email} already drafted")
 
+        # last, and only for a company worth writing to: a separate small prompt, so it can't sway any skip
+        with trace.timed("subject"):
+            subject = write_subject(self.extractor, company)
+        usage = self.extractor.usage
+        trace.llm_calls = (trace.llm_calls or 0) + usage.calls
+        trace.input_tokens = (trace.input_tokens or 0) + usage.input_tokens
+        trace.output_tokens = (trace.output_tokens or 0) + usage.output_tokens
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
-                       role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin)
+                       role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
+                       subject=subject)
 
     def draft(self, found: Finding, trace: Optional[Trace] = None) -> Result:
         """Write the email for a Finding and save it as a Gmail draft (only prints it on a dry run)."""
@@ -382,7 +392,7 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
                                       company_name=found.company.company_name, founder_name=found.founder), **about)
-        draft = generate_email(found.company, self.profile, role=found.role)
+        draft = generate_email(found.company, self.profile, role=found.role, subject=found.subject)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
                           draft, email.email, **about)

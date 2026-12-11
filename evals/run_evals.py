@@ -21,6 +21,7 @@ from typing import Any, Callable, Optional
 from seedreach.config import get_settings
 from seedreach.intelligence.extractor import ExtractionError, Extractor
 from seedreach.intelligence.scraper import ScrapedPage
+from seedreach.intelligence.subject import write_subject
 from seedreach.utils import domain_of
 
 from evals.snapshot import DATA, read_csv
@@ -224,7 +225,10 @@ def score_live(labels: list[dict[str, str]], pages_dir: Path, extractor: Extract
         page = ScrapedPage(**snap["page"])
         for run in runs:
             try:
-                pred: Optional[dict[str, Any]] = extractor.extract(page, hints.get(label["domain"])).model_dump()
+                company = extractor.extract(page, hints.get(label["domain"]))
+                pred: Optional[dict[str, Any]] = company.model_dump()
+                # the subject comes from its own small prompt (#106), asked here for every company so it can be scored
+                pred["subject_line"] = write_subject(extractor, company)
             except ExtractionError:
                 pred = None
             run.append(score_row(label, pred, None))

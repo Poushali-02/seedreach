@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import time
 from dataclasses import dataclass
 from typing import Any, Literal, Optional, TypeVar
@@ -29,10 +28,6 @@ PageType = Literal["company", "news", "job_board", "other"]
 Stage = Literal["pre-seed/seed", "early", "growth/large", "unknown"]
 BusinessType = Literal["software", "hardware", "services", "other"]
 TOOL_NAME = "record_company"
-SUBJECT_MAX = 70  # characters; the prompt asks for 60, a little slack before falling back
-# a subject is a note about their work, not a job ad: these words make it read like marketing
-_JOB_WORDS = re.compile(r"\b(intern(ship)?s?|jobs?|roles?|hiring|hire|application|apply|opportunit(y|ies)|"
-                        r"position|vacanc(y|ies)|resume|cv)\b", re.I)
 M = TypeVar("M", bound=BaseModel)
 
 SYSTEM_PROMPT = """You analyse startup websites for a job-seeking engineer who writes cold emails.
@@ -59,11 +54,6 @@ Rules:
   grounded in facts present in the text. No flattery, no "I love", "impressive", "amazing",
   "exciting", no markdown, no emoji. If the text is thin, comment on the most concrete technical
   detail available rather than inventing one.
-- subject_line: the email's subject, written for this company: 3 to 8 words about the product or the
-  engineering topic in personalized_hook, the way one engineer titles a note to another (e.g. "Timeline sync
-  with CLI agents", "How Acme batches webhook retries"). Never mention an internship, job, role, hiring,
-  application or opportunity, and never just the company name. No clickbait, no emoji, no markdown, no
-  quotes, at most 60 characters.
 - business_type: "software" if the company builds its own software, app, API, platform or AI, whatever
   industry its customers are in (an AI device or a robot run by its own AI counts). "hardware" or
   "services" only if it clearly has no software or AI product of its own: reactors, batteries, laundry,
@@ -79,8 +69,6 @@ class CompanyProfile(BaseModel):
     founder_first_name: Optional[str] = None
     founder_last_name: Optional[str] = None
     personalized_hook: str
-    # the email's subject for this company; None (missing, too long or job-ad wording) means profile.subject
-    subject_line: Optional[str] = None
     page_type: PageType = "company"
     business_type: BusinessType = "software"
 
@@ -90,20 +78,6 @@ class CompanyProfile(BaseModel):
         if isinstance(v, str):
             v = v.strip()
             return v or None
-        return v
-
-    @field_validator("subject_line", mode="before")
-    @classmethod
-    def _subject(cls, v: object) -> object:
-        """A subject that breaks the rules is dropped (the profile's subject is used), never a failed extraction."""
-        if not isinstance(v, str):
-            return None
-        v = v.strip()
-        if "\n" in v:  # a subject is one line
-            return None
-        v = strip_markdown(v).strip().strip("\"'").strip()
-        if not v or len(v) > SUBJECT_MAX or _JOB_WORDS.search(v):
-            return None
         return v
 
     @field_validator("company_name", "one_line_summary", "personalized_hook")

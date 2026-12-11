@@ -292,7 +292,8 @@ notes across monorepo packages. Would love to connect.
 - **Product Hunt**: reads the public feed and follows each post's outbound link. Best effort: Product Hunt
   sometimes blocks scrapers, in which case this source yields nothing.
 - **Extraction**: the LLM must return JSON matching a Pydantic schema (company, summary, domain, founder
-  name, one-sentence technical hook, and a subject line about their product). Invalid output is retried once, and busy errors are retried with
+  name, one-sentence technical hook). A company worth writing to then gets its own subject line from a
+  separate small prompt. Invalid output is retried once, and busy errors are retried with
   backoff. Founder names are only taken if the site states them (About and Team pages are fetched too).
 - **Company size (optional, with an Apollo key)**: before reading a site, seedreach asks Apollo how many
   people the company has and skips anything over `MAX_EMPLOYEES` (100 by default), so a large company costs
