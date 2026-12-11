@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "fdec1abba41b378ed2d06244150f8943b75e8a3c",
+  "branch": "feat/crawlers",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"fdec1abba41b378ed2d06244150f8943b75e8a3c","tree":"c4c840d4fdcca725635606acf1486b63431ec664","files":{},"digest":"7aed485af9a6d855a12bf8eacf811fea364bdc7c452a3f4add37400089d034df"}
+}
