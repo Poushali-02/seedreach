@@ -14,3 +14,6 @@ docs/*.mp4
 
 # eval dataset: real founder names and pages, kept out of the public repo
 evals/data/
+build/
+dist/
+*.egg-info/

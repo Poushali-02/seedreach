@@ -5,6 +5,15 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Changed
+- seedreach is now an installable Python package: the code moved from `src/` to `seedreach/`, and
+  `pyproject.toml` has the build setup and dependencies. Other projects can
+  `pip install "seedreach @ git+https://github.com/Poushali-02/seedreach@<tag>"` and import it. Inside a
+  clone nothing changes: `python main.py` and `pip install -r requirements.txt` work as before.
+- An installed package reads `.env`, `profile.json` and the database from the current folder, or from
+  `SEEDREACH_HOME` when set. A clone keeps using its own folder.
+- Contributors with open branches: change `from src.` imports to `from seedreach.`.
+
 ## [0.9.0] - 2026-11-20
 
 Replies reach your phone: a company brief when a founder answers, and your LinkedIn notes in the digest.

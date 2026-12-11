@@ -18,12 +18,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from src.config import ROOT, get_settings
-from src.intelligence.extractor import ExtractionError, Extractor
-from src.intelligence.scraper import ScrapedPage, ScrapeError, Scraper
-from src.utils import domain_of
+from seedreach.config import get_settings
+from seedreach.intelligence.extractor import ExtractionError, Extractor
+from seedreach.intelligence.scraper import ScrapedPage, ScrapeError, Scraper
+from seedreach.utils import domain_of
 
-DATA = ROOT / "evals" / "data"
+DATA = Path(__file__).resolve().parent / "data"  # always this clone's evals/data, whatever SEEDREACH_HOME says
 LABEL_FIELDS = (
     "domain", "url", "source", "case", "checked", "right_website", "company_name", "core_domain",
     "founder_first_name", "founder_last_name", "other_founders", "emails_on_site", "model_hook", "hook_ok",

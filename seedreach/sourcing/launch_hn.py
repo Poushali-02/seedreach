@@ -13,9 +13,9 @@ from urllib.parse import urlparse
 
 import httpx
 
-from src.config import Settings
-from src.sourcing.base import BaseSourcingProvider, Lead
-from src.utils import is_company_host, strip_markdown
+from seedreach.config import Settings
+from seedreach.sourcing.base import BaseSourcingProvider, Lead
+from seedreach.utils import is_company_host, strip_markdown
 
 log = logging.getLogger(__name__)
 

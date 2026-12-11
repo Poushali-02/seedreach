@@ -12,9 +12,9 @@ from typing import Optional
 
 import httpx
 
-from src.config import Settings
-from src.pipeline import Result
-from src.utils import display_name
+from seedreach.config import Settings
+from seedreach.pipeline import Result
+from seedreach.utils import display_name
 
 log = logging.getLogger(__name__)
 

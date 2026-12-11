@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-import src.outreach.gmail_client as gmail_client
-from src.config import Settings
-from src.db import Database
-from src.digest import build_digest
-from src.outreach.gmail_client import READ_SCOPE, SCOPES, GmailDraftClient, GmailError, html_of
-from src.pipeline import Pipeline
-from src.sourcing.job_alerts import AlertJob, AlertMessage, gmail_query, jobs_in, parse_naukri
+import seedreach.outreach.gmail_client as gmail_client
+from seedreach.config import Settings
+from seedreach.db import Database
+from seedreach.digest import build_digest
+from seedreach.outreach.gmail_client import READ_SCOPE, SCOPES, GmailDraftClient, GmailError, html_of
+from seedreach.pipeline import Pipeline
+from seedreach.sourcing.job_alerts import AlertJob, AlertMessage, gmail_query, jobs_in, parse_naukri
 
 NAUKRI = (Path(__file__).parent / "fixtures" / "job_alerts" / "naukri_alert.html").read_text("utf-8")
 INTERN_URL = ("https://www.naukri.com/jd/job-listings-backend-engineering-intern-examplepay-bengaluru-"
@@ -38,7 +38,7 @@ def test_naukri_alert_gives_company_role_place_and_a_clean_link():
 
 
 def test_linkedin_job_email_gives_company_role_place_and_the_plain_job_link():
-    from src.sourcing.job_alerts import PARSERS, parse_linkedin
+    from seedreach.sourcing.job_alerts import PARSERS, parse_linkedin
 
     linkedin = (Path(__file__).parent / "fixtures" / "job_alerts" / "linkedin_similar_jobs.html").read_text("utf-8")
     jobs = parse_linkedin(linkedin)
@@ -109,7 +109,7 @@ class _Mailbox:
 
 
 def _pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool, **settings) -> Pipeline:
-    monkeypatch.setattr("src.pipeline.load_profile", lambda: {})
+    monkeypatch.setattr("seedreach.pipeline.load_profile", lambda path=None: {})
     monkeypatch.setattr(gmail_client.GmailDraftClient, "ensure_authenticated", lambda self: None)
     return Pipeline(Settings(gemini_api_key="k", **settings), Database(tmp_path / "t.db"), dry_run=dry_run)
 

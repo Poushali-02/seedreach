@@ -2,14 +2,42 @@
 
 from __future__ import annotations
 
+import os
+import re
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import PrivateAttr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parent.parent
+
+def find_root() -> Path:
+    """The folder that holds .env, profile.json, credentials.json and the database.
+
+    SEEDREACH_HOME wins when set. In a source checkout it is the checkout itself, as before. When seedreach
+    is installed as a package (for example by another project), it is the current folder. It is looked up
+    on every call, so setting SEEDREACH_HOME or changing folder after import still counts.
+    """
+    home = os.environ.get("SEEDREACH_HOME")
+    if home:
+        return Path(home).expanduser().resolve()
+    checkout = Path(__file__).resolve().parent.parent
+    if _is_seedreach_checkout(checkout):
+        return checkout
+    return Path.cwd()
+
+
+_BUILDING_ROOT: ContextVar[Path | None] = ContextVar("_BUILDING_ROOT", default=None)  # see Settings.__init__
+
+
+def _is_seedreach_checkout(folder: Path) -> bool:
+    # seedreach's own pyproject.toml next to main.py, not any project that happens to have both files
+    pyproject = folder / "pyproject.toml"
+    if not (pyproject.is_file() and (folder / "main.py").is_file()):
+        return False
+    return re.search(r'^name\s*=\s*"seedreach"\s*$', pyproject.read_text(encoding="utf-8"), re.M) is not None
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -18,9 +46,30 @@ DEFAULT_USER_AGENT = (
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    # ".env" here means "the .env in find_root()": __init__ swaps in that path each time a Settings is made.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    def __init__(self, **values: object) -> None:
+        root = find_root()
+        if "_env_file" not in values and type(self).model_config.get("env_file") == ".env":
+            values["_env_file"] = root / ".env"
+        token = _BUILDING_ROOT.set(root)  # so relative paths anchor to the same folder as .env
+        try:
+            super().__init__(**values)
+        finally:
+            _BUILDING_ROOT.reset(token)
+        self._root = root
+
+    _root: Path = PrivateAttr(default_factory=find_root)
+
+    @property
+    def root(self) -> Path:
+        """The settings folder this object was made for; profile.json and relative paths come from here."""
+        return self._root
+
+    @property
+    def profile_path(self) -> Path:
+        return self._root / "profile.json"
 
     llm_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: str = ""
@@ -95,9 +144,13 @@ class Settings(BaseSettings):
     @field_validator("google_credentials_file", "google_token_file", "db_path")
     @classmethod
     def _anchor_to_root(cls, value: Path) -> Path:
-        return value if value.is_absolute() else ROOT / value
+        return value if value.is_absolute() else (_BUILDING_ROOT.get() or find_root()) / value
 
 
-@lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    return _settings_for(find_root())
+
+
+@lru_cache(maxsize=8)
+def _settings_for(root: Path) -> Settings:  # one cached Settings per settings folder
     return Settings()
