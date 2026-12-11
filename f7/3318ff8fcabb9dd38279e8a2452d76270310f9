@@ -1,0 +1,64 @@
+evals/README.md
+  s_b9baf56ccf1243::t_f1434463dba293 67-84
+evals/outcomes.py
+  s_b9baf56ccf1243::t_5dac07d0109834 1-136
+tests/test_outcomes.py
+  s_b9baf56ccf1243::t_e0fe2c901e5274 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "f73318ff8fcabb9dd38279e8a2452d76270310f9",
+  "branch": "feat/outcome-evals",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 216,
+      "overriden_lines": 12
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "stats": {
+        "total_additions": 0,
+        "total_deletions": 0,
+        "accepted_lines": 216,
+        "overriden_lines": 12,
+        "files": {
+          "evals/README.md": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 18,
+            "overriden_lines": 12
+          },
+          "evals/outcomes.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 136,
+            "overriden_lines": 0
+          },
+          "tests/test_outcomes.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 62,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"f73318ff8fcabb9dd38279e8a2452d76270310f9","tree":"491b7edcc0debd1befd8dfc975bc694a919902f8","files":{"evals/README.md":"9ba68f3d215e5e5dd7cd0812d098c3a6fa7c47f5","evals/outcomes.py":"f1041e12063b0d0876274c1594be1b7e3e3eaa5a","tests/test_outcomes.py":"d4468ee1934c69b74ed73f28420b7c77cfaeb730"},"digest":"f90524109dde3a11c7204635d6162c88951bdfbadfda3d155667cea82a034c3a"}
+}
