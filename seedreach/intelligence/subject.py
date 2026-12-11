@@ -15,6 +15,7 @@ from typing import Optional
 from pydantic import BaseModel, field_validator
 
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor
+from seedreach.outreach.generator import display_name
 from seedreach.utils import strip_markdown
 
 log = logging.getLogger(__name__)
@@ -22,8 +23,8 @@ log = logging.getLogger(__name__)
 TOOL_NAME = "record_subject"
 SUBJECT_MAX = 70  # characters; the prompt asks for 60, a little slack before falling back
 # a subject is a note about their work, not a job ad: these words make it read like marketing
-JOB_WORDS = re.compile(r"\b(intern(ship)?s?|jobs?|roles?|hiring|hire|application|apply|opportunit(y|ies)|"
-                       r"position|vacanc(y|ies)|resume|cv)\b", re.I)
+JOB_WORDS = re.compile(r"\b(intern(ship)?s?|jobs?|roles?|hiring|hire|applications?|apply|opportunit(y|ies)|"
+                       r"positions?|vacanc(y|ies)|resume|cv)\b", re.I)
 
 SYSTEM_PROMPT = """You write the subject line of a short cold email from an engineer to a startup founder.
 You get the company's name, a one-line summary and the email's opening line (a technical question about
@@ -63,7 +64,14 @@ def write_subject(extractor: Extractor, company: CompanyProfile) -> Optional[str
     user = (f"Company: {company.company_name}\nWhat they do: {company.one_line_summary}\n"
             f"Opening line of the email: {company.personalized_hook}")
     try:
-        return extractor.ask(user, SYSTEM_PROMPT, SubjectLine, TOOL_NAME).subject_line
+        subject = extractor.ask(user, SYSTEM_PROMPT, SubjectLine, TOOL_NAME).subject_line
     except ExtractionError as exc:
         log.info("No subject line for %s (%s); using the profile's", company.company_name, exc)
         return None
+    return None if subject and _just_the_name(subject, company.company_name) else subject
+
+
+def _just_the_name(subject: str, company: str) -> bool:
+    def norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", s.lower())
+    return norm(subject) in {norm(company), norm(display_name(company))}

@@ -2563,3 +2563,29 @@ def test_answers_saved_before_subject_lines_are_left_out_of_subject_scores():
     assert summary["subject_given"] is None and summary["subject_rules_ok"] is None and summary["subject_off"] == []
     new = summarize([score_row(label, {**old, "subject_line": "Release note diffs"}, None)])
     assert new["subject_given"] == 100.0
+
+
+def test_subjects_with_plural_job_words_or_only_the_name_fall_back():
+    from seedreach.intelligence.subject import SubjectLine, write_subject
+
+    assert SubjectLine(subject_line="Engineering positions at Acme").subject_line is None
+    assert SubjectLine(subject_line="Summer applications").subject_line is None
+
+    class Says:
+        def __init__(self, text):
+            self.text = text
+
+        def ask(self, *a):
+            return SubjectLine(subject_line=self.text)
+
+    shiplog = _company("DevTools")  # company_name "Shiplog"
+    assert write_subject(Says("Shiplog"), shiplog) is None
+    assert write_subject(Says("SHIPLOG!"), shiplog) is None
+    assert write_subject(Says("Shiplog release diffs"), shiplog) == "Shiplog release diffs"
+
+
+def test_a_normal_draft_is_not_reported_as_retried(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded Shiplog.")
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+    t = pipe.traces[-1]
+    assert t.llm_calls == 2 and t.retried is False  # extraction + subject, neither asked twice

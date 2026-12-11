@@ -115,7 +115,7 @@ def _run_stats(traces: list[Trace]) -> None:
     )
     cut = [t.domain for t in traces if t.truncated]
     unseen = [t.domain for t in traces if t.founder_in_text is False]
-    retried = [t.domain for t in traces if t.llm_calls > 1]
+    retried = [t.domain for t in traces if t.retried]  # not llm_calls > 1: a draft makes 2 calls
     for label, domains in (("text cut at the length limit", cut), ("founder name not on the page", unseen),
                            ("LLM output retried", retried)):
         if domains:

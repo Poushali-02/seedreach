@@ -292,6 +292,7 @@ class Pipeline:
         finally:
             usage = self.extractor.usage
             trace.model, trace.llm_calls = self.extractor.model, usage.calls
+            trace.retried = trace.retried or usage.calls > 1
             trace.input_tokens, trace.output_tokens = usage.input_tokens, usage.output_tokens
         if company.page_type != "company":  # an article or posting about them, not their site
             return self._skip(domain, url, source, _not_company_site(company.page_type, company.company_name),
@@ -371,6 +372,7 @@ class Pipeline:
             subject = write_subject(self.extractor, company)
         usage = self.extractor.usage
         trace.llm_calls = (trace.llm_calls or 0) + usage.calls
+        trace.retried = trace.retried or usage.calls > 1
         trace.input_tokens = (trace.input_tokens or 0) + usage.input_tokens
         trace.output_tokens = (trace.output_tokens or 0) + usage.output_tokens
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
