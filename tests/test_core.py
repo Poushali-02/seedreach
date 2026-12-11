@@ -2311,7 +2311,7 @@ def test_run_and_track_send_reply_alerts_and_brief_shows_them(tmp_path: Path, mo
     monkeypatch.setattr(main, "send_summary", lambda text, settings: sent.append(text) or ["Telegram"])
     tools, seen = _brief_tools(iter([BRIEF, BRIEF, BRIEF, dict(BRIEF, what_they_build="Fresh take.")]))
     monkeypatch.setattr(main, "_brief_tools", tools)
-    monkeypatch.setattr(main, "load_profile", lambda: PROFILE)
+    monkeypatch.setattr(main, "load_profile", lambda path=None: PROFILE)
     runner = CliRunner()
 
     # `track`: the mailbox shows a reply; the alert is sent and written for the GitHub issue

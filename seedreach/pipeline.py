@@ -125,7 +125,7 @@ class Pipeline:
         self.include_large = include_large
         self.run_id = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.traces: list[Trace] = []  # one per company processed, kept in memory for the run summary
-        self.profile = load_profile()
+        self.profile = load_profile(settings.profile_path)
         self.scraper = Scraper(settings)
         self.extractor = Extractor(settings)
         self.finder = EmailFinder(settings)

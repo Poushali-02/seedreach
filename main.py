@@ -294,7 +294,7 @@ def track(briefs: Optional[Path] = BRIEFS_OPTION) -> None:
     _print_changes(changes)
     if not changes:
         console.print("No changes.")
-    _reply_alerts(db, _brief_tools, lambda: load_profile(), briefs)  # also retries alerts that failed before
+    _reply_alerts(db, _brief_tools, lambda: load_profile(get_settings().profile_path), briefs)  # also retries alerts that failed before
 
 
 @app.command()
@@ -322,7 +322,7 @@ def brief(
             saved = None  # an older format: write it again
     if saved is None:
         try:
-            profile = load_profile()
+            profile = load_profile(get_settings().profile_path)
             scraper, extractor = _brief_tools()
             saved = write_brief(db.company_url(name), company, scraper, extractor, profile)
         except (ProfileError, ScrapeError, ExtractionError) as exc:
@@ -376,7 +376,7 @@ def followups(
                       "Run once with JOB_ALERTS=1 to sign in with it, then `python main.py track`.[/yellow]")
         raise typer.Exit(1)
     try:
-        profile = load_profile()
+        profile = load_profile(get_settings().profile_path)
     except ProfileError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(2)

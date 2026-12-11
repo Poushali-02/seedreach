@@ -109,7 +109,7 @@ class _Mailbox:
 
 
 def _pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool, **settings) -> Pipeline:
-    monkeypatch.setattr("seedreach.pipeline.load_profile", lambda: {})
+    monkeypatch.setattr("seedreach.pipeline.load_profile", lambda path=None: {})
     monkeypatch.setattr(gmail_client.GmailDraftClient, "ensure_authenticated", lambda self: None)
     return Pipeline(Settings(gemini_api_key="k", **settings), Database(tmp_path / "t.db"), dry_run=dry_run)
 

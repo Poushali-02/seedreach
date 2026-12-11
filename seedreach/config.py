@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import os
 import re
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import PrivateAttr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,9 @@ def find_root() -> Path:
     if _is_seedreach_checkout(checkout):
         return checkout
     return Path.cwd()
+
+
+_BUILDING_ROOT: ContextVar[Path | None] = ContextVar("_BUILDING_ROOT", default=None)  # see Settings.__init__
 
 
 def _is_seedreach_checkout(folder: Path) -> bool:
@@ -46,9 +50,26 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     def __init__(self, **values: object) -> None:
+        root = find_root()
         if "_env_file" not in values and type(self).model_config.get("env_file") == ".env":
-            values["_env_file"] = find_root() / ".env"
-        super().__init__(**values)
+            values["_env_file"] = root / ".env"
+        token = _BUILDING_ROOT.set(root)  # so relative paths anchor to the same folder as .env
+        try:
+            super().__init__(**values)
+        finally:
+            _BUILDING_ROOT.reset(token)
+        self._root = root
+
+    _root: Path = PrivateAttr(default_factory=find_root)
+
+    @property
+    def root(self) -> Path:
+        """The settings folder this object was made for; profile.json and relative paths come from here."""
+        return self._root
+
+    @property
+    def profile_path(self) -> Path:
+        return self._root / "profile.json"
 
     llm_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: str = ""
@@ -123,7 +144,7 @@ class Settings(BaseSettings):
     @field_validator("google_credentials_file", "google_token_file", "db_path")
     @classmethod
     def _anchor_to_root(cls, value: Path) -> Path:
-        return value if value.is_absolute() else find_root() / value
+        return value if value.is_absolute() else (_BUILDING_ROOT.get() or find_root()) / value
 
 
 def get_settings() -> Settings:

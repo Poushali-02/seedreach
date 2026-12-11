@@ -78,3 +78,16 @@ def test_settings_follow_seedreach_home_set_after_import(monkeypatch, tmp_path):
         config._settings_for.cache_clear()
     assert (s1.log_level, s1.db_path.parent) == ("DEBUG", first.resolve())
     assert (s2.log_level, s2.db_path.parent) == ("WARNING", second.resolve())
+
+
+def test_a_settings_object_keeps_its_folder(monkeypatch, tmp_path):
+    # Settings made for one folder keep it for profile.json and paths, even if SEEDREACH_HOME changes later.
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    monkeypatch.setenv("SEEDREACH_HOME", str(first))
+    settings = config.Settings()
+    monkeypatch.setenv("SEEDREACH_HOME", str(second))
+    assert settings.root == first.resolve()
+    assert settings.profile_path == first.resolve() / "profile.json"
+    assert settings.db_path.parent == first.resolve()
