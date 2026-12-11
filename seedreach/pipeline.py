@@ -16,7 +16,7 @@ from seedreach.enrichment.email_finder import EmailFinder, EmailResult
 from seedreach.enrichment.company_facts import CompanyFactsClient
 from seedreach.enrichment.job_boards import JobBoardChecker
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
-from seedreach.intelligence.scraper import ScrapeError, Scraper
+from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
 from seedreach.intelligence.subject import write_subject
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
@@ -277,11 +277,18 @@ class Pipeline:
         try:
             with trace.timed("scrape"):
                 page = self.scraper.fetch(url)
+        except ScrapeDeferred as exc:  # not read this run (Firecrawl budget spent): retried next run, not skipped
+            self._record("INFO", domain, f"not read this run: {exc}")
+            return Result(domain, "error", f"not read this run: {exc}")
         except ScrapeError as exc:
             return self._skip(domain, url, source, f"scrape failed: {exc}")
         if kind := non_company_kind(urlparse(page.url).hostname or ""):  # redirected to a job board
             return self._skip(domain, url, source, _not_company_site(kind))
         trace.pages, trace.text_chars, trace.truncated = len(page.pages), len(page.text), page.truncated
+        if page.read_with != "scraper":  # recorded so the outcomes eval can tell what the paid helpers bought
+            self._record("INFO", domain, f"site read with {page.read_with}")
+        if page.searched_pages:
+            self._record("INFO", domain, f"pages found by Tavily: {', '.join(page.searched_pages)}")
 
         try:
             with trace.timed("extract"):

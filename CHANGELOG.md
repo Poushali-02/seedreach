@@ -12,6 +12,13 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   it can't change any skip (inside the extraction prompt it made the model call more startups large). A
   subject that mentions an internship, job or role, runs over 70 characters or is missing is dropped, and
   `profile.subject` is used instead. The evals score it.
+- Optional crawlers next to the scraper, each off without a key and capped per run. **Firecrawl**
+  (`FIRECRAWL_API_KEY`) reads a site the plain scraper couldn't (blocked, or built by JavaScript) through the
+  same parser, and never uses a page the site still refused. **Tavily** (`TAVILY_API_KEY`) finds a company's
+  own team or about page when its homepage links none; results from other sites are dropped, so founder names
+  still come only from the company's site. A readable site with a team link uses neither.
+- `python -m evals.coverage`: whether the founder's name is in the text seedreach reads, with no model;
+  `--unnamed N` compares the plain scraper with Firecrawl/Tavily on real companies where no founder was found.
 - `python -m evals.outcomes`: what happened after the drafts, read from the tracker's stages in your own
   database. Bounce rate (of emails that left the mailbox) and reply rate (of emails delivered), split by where
   the address came from, lead source, whether a founder name was known, and month, plus where skipped companies are lost. Read-only; no

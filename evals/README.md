@@ -83,3 +83,15 @@ It reads the stages the tracker (`track`) recorded and reports:
 Run it on the runner's database for the full history (copy it from the runner's `state` branch first). Rates
 on fewer than 10 emails are marked `(few)`: read them as hints, not results. "Draft gone" counts as neither
 sent nor bounced, since without read access the tracker can't tell a deleted draft from a sent one.
+
+## 6. Coverage: is the founder in the text at all?
+
+```bash
+python -m evals.coverage --unnamed 25   # real companies where no founder was found: plain read vs Firecrawl/Tavily
+python -m evals.coverage                # the labelled companies: saved pages vs a fresh read
+```
+
+No model is involved. If a founder's name isn't in the text seedreach reads, no prompt can find them, so this
+measures the reading step on its own. `--unnamed` reads each site twice (the plain scraper, then with the paid
+helpers whose keys are set) and counts sites whose text names someone as a founder; it also reports the paid
+calls used. A gain here is a chance for the model, not a guarantee: check it with a few real runs.
