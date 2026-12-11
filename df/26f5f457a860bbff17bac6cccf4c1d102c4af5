@@ -1,0 +1,187 @@
+evals/snapshot.py
+  s_b9baf56ccf1243::t_36b513c7b8166d 21,26
+seedreach/config.py
+  s_b9baf56ccf1243::t_805eeb039b3ce5 6,19-20,26,31-36
+  s_b9baf56ccf1243::t_dfd2b55f3b65b6 45-51
+  s_b9baf56ccf1243::t_30592038cbbfdf 126,130-134
+seedreach/profile.py
+  s_b9baf56ccf1243::t_c6cdb671b82c43 11
+  s_b9baf56ccf1243::t_6ecb9baf0fe9eb 58-59
+tests/test_core.py
+  s_b9baf56ccf1243::t_36b513c7b8166d 58-59,113,1110
+tests/test_package.py
+  s_b9baf56ccf1243::t_9cb6dc0dc465fd 48-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "df26f5f457a860bbff17bac6cccf4c1d102c4af5",
+  "branch": "feat/package",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4b358325a93665b799f623db5397ab5fd838007044afdc535cab3e80321c0b4a",
+      "total_additions": 65,
+      "total_deletions": 18,
+      "accepted_lines": 65,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4b358325a93665b799f623db5397ab5fd838007044afdc535cab3e80321c0b4a",
+      "stats": {
+        "total_additions": 65,
+        "total_deletions": 18,
+        "accepted_lines": 65,
+        "overriden_lines": 0,
+        "files": {
+          "evals/snapshot.py": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "seedreach/briefs.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/config.py": {
+            "total_additions": 23,
+            "total_deletions": 9,
+            "accepted_lines": 23,
+            "overriden_lines": 0
+          },
+          "seedreach/db.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/digest.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/enrichment/email_finder.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/followups.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/extractor.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/scraper.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/notify.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/outreach/generator.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/outreach/gmail_client.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/pipeline.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/profile.py": {
+            "total_additions": 3,
+            "total_deletions": 3,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/hacker_news.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/job_alerts.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/launch_hn.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/product_hunt.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/yc_directory.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/tracker.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 4,
+            "total_deletions": 4,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "tests/test_package.py": {
+            "total_additions": 33,
+            "total_deletions": 0,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"df26f5f457a860bbff17bac6cccf4c1d102c4af5","tree":"ffc28a8c315d1bb84a62e39fbc12493064c20446","files":{"evals/snapshot.py":"90465c15d5f0969013884ef4725e95d9d836c3cc","seedreach/config.py":"89298b549bb54d7c6a911f92ad492296a92bd5d6","seedreach/profile.py":"1161ce79160086db48cc5c9284b6e5c2cc55fe17","tests/test_core.py":"ea78108d7555a77332d3bde8b38415c5b3e1f720","tests/test_package.py":"8b2d9947cd4dd8c9dae5a1e4d059a4b5a0a5bbfe"},"digest":"3412ce86bb132638753030e479eb5d4aa8cd6286b44fa7fb68c54ab2ab08d8fd"}
+}
