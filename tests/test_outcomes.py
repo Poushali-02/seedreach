@@ -60,3 +60,33 @@ def test_reading_never_changes_the_database(tmp_path: Path):
     before = db.read_bytes()
     analyse(db)
     assert db.read_bytes() == before
+
+
+def test_a_company_past_replied_still_counts_as_sent_and_replied(tmp_path: Path):
+    db = _db(tmp_path, [("a.dev", "hn", "Ada", "mailto (on site)", "drafted", None, "interview", "2026-11-02"),
+                        ("b.dev", "hn", "Bo", "mailto (on site)", "drafted", None, "sent", "2026-11-03")])
+    conn = sqlite3.connect(db)
+    with conn:
+        conn.execute("UPDATE companies SET sent_at = '2026-11-02', replied_at = '2026-11-05' WHERE domain = 'a.dev'")
+    conn.close()
+    a = analyse(db)
+    assert a["overall"] == {"drafted": 2, "sent": 2, "bounced": 0, "replied": 1, "delivered": 2}
+    assert a["funnel"]["interview"] == 1 and a["replied"][0][0] == "a.dev"
+
+
+def test_drafts_are_grouped_by_the_month_they_were_drafted(tmp_path: Path):
+    db = _db(tmp_path, [("a.dev", "hn", "Ada", "mailto (on site)", "drafted", None, "sent", "2026-10-30")])
+    conn = sqlite3.connect(db)
+    with conn:  # queued in October, drafted in November
+        conn.execute("UPDATE companies SET updated_at = '2026-11-02T10:00:00+00:00' WHERE domain = 'a.dev'")
+    conn.close()
+    assert list(analyse(db)["by"]["month drafted"]) == ["2026-11"]
+
+
+def test_a_path_with_a_hash_is_still_opened_read_only(tmp_path: Path):
+    folder = tmp_path / "data #1"
+    folder.mkdir()
+    db = _db(folder, [("a.dev", "hn", "Ada", "mailto (on site)", "drafted", None, "sent", "2026-11-02")])
+    before = sorted(p.name for p in folder.iterdir())
+    assert analyse(db)["overall"]["sent"] == 1
+    assert sorted(p.name for p in folder.iterdir()) == before and not (tmp_path / "data ").exists()

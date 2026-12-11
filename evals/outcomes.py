@@ -20,7 +20,17 @@ from typing import Any, Iterable, Optional
 
 from seedreach.config import get_settings
 
-SENT_STAGES = {"sent", "replied", "bounced"}  # the email left the mailbox
+LATER_STAGES = ("interview", "offer", "closed")  # set by hand with `mark`, after a reply
+
+
+def _replied(r: sqlite3.Row) -> bool:
+    # a company moved on to interview or offer still replied; replied_at stays set when the stage moves on
+    return bool(r["replied_at"]) or r["stage"] in ("replied", "interview", "offer")
+
+
+def _sent(r: sqlite3.Row) -> bool:
+    """The email left the mailbox, whatever stage the company is at now."""
+    return r["stage"] in ("sent", "bounced") or bool(r["sent_at"]) or _replied(r)
 SMALL = 10  # below this many, a rate is shown but marked as too few to trust
 
 
@@ -65,14 +75,15 @@ def _group(rows: Iterable[sqlite3.Row], key) -> dict[str, list[sqlite3.Row]]:
 
 
 def _split(rows: list[sqlite3.Row]) -> dict[str, int]:
-    stages = Counter(r["stage"] for r in rows)
-    sent = sum(stages[s] for s in SENT_STAGES)
-    return {"drafted": len(rows), "sent": sent, "bounced": stages["bounced"], "replied": stages["replied"],
-            "delivered": stages["sent"] + stages["replied"]}
+    sent = sum(_sent(r) for r in rows)
+    bounced = sum(r["stage"] == "bounced" for r in rows)
+    return {"drafted": len(rows), "sent": sent, "bounced": bounced, "replied": sum(_replied(r) for r in rows),
+            "delivered": sent - bounced}
 
 
 def analyse(db: Path) -> dict[str, Any]:
-    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    # as_uri() percent-encodes "#" and "?" in the path, so read-only mode always applies
+    conn = sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
         drafted = conn.execute("SELECT * FROM companies WHERE status = 'drafted'").fetchall()
@@ -84,15 +95,17 @@ def analyse(db: Path) -> dict[str, Any]:
         "address": _group(drafted, lambda r: _confidence(r["email_source"])),
         "lead source": _group(drafted, lambda r: r["source"]),
         "greeting": _group(drafted, lambda r: "named founder" if r["founder_name"] else "team greeting"),
-        "month drafted": dict(sorted(_group(drafted, lambda r: (r["created_at"] or "")[:7]).items())),
+        # updated_at is when it was drafted (created_at is when it was queued; a stage change leaves both alone)
+        "month drafted": dict(sorted(_group(drafted, lambda r: (r["updated_at"] or "")[:7]).items())),
     }
     return {
         "funnel": {"drafted": len(drafted), **{s: stages[s] for s in
-                                                ("sent", "replied", "bounced", "draft gone", "waiting")}},
+                                                ("sent", "replied", "bounced", "draft gone", "waiting")},
+                   **{s: stages[s] for s in LATER_STAGES if stages[s]}},
         "overall": _split(drafted),
         "by": {name: {k: _split(v) for k, v in groups.items()} for name, groups in by.items()},
         "replied": [(r["company_name"] or r["domain"], _confidence(r["email_source"]), r["source"])
-                    for r in drafted if r["stage"] == "replied"],
+                    for r in drafted if _replied(r)],
         "bounced": [(r["company_name"] or r["domain"], _confidence(r["email_source"]))
                     for r in drafted if r["stage"] == "bounced"],
         "skip_reasons": dict(Counter(_reason(r["reason"]) for r in skipped).most_common()),
@@ -106,7 +119,8 @@ def report(a: dict[str, Any]) -> str:
     lines = [
         "Outcomes of every draft (read from the tracker's stages)",
         f"  drafted {f['drafted']}: sent {f['sent']}, replied {f['replied']}, bounced {f['bounced']}, "
-        f"draft gone {f['draft gone']}, still a draft {f['waiting']}",
+        f"draft gone {f['draft gone']}, still a draft {f['waiting']}"
+        + "".join(f", {s} {f[s]}" for s in LATER_STAGES if f.get(s)),
         f"  bounce rate  {_rate(o['bounced'], o['sent'])}   of emails that left the mailbox",
         f"  reply rate   {_rate(o['replied'], o['delivered'])}   of emails that were delivered",
     ]
