@@ -1,0 +1,168 @@
+seedreach/briefs.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-253
+seedreach/db.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-416
+seedreach/digest.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-85
+seedreach/enrichment/email_finder.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-166
+seedreach/followups.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-60
+seedreach/intelligence/extractor.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-219
+seedreach/intelligence/scraper.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-204
+seedreach/notify.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-100
+seedreach/outreach/generator.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-187
+seedreach/outreach/gmail_client.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-232
+seedreach/sourcing/hacker_news.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-104
+seedreach/sourcing/job_alerts.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-132
+seedreach/sourcing/launch_hn.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-67
+seedreach/sourcing/product_hunt.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-73
+seedreach/sourcing/yc_directory.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-123
+seedreach/tracker.py
+  s_b9baf56ccf1243::t_b99a634834ac59 1-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "d27950332f3ea23886b3b6b481235914993c1ecb",
+  "branch": "feat/research-step",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2557,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "stats": {
+        "total_additions": 0,
+        "total_deletions": 0,
+        "accepted_lines": 2557,
+        "overriden_lines": 0,
+        "files": {
+          "seedreach/briefs.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 253,
+            "overriden_lines": 0
+          },
+          "seedreach/db.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 416,
+            "overriden_lines": 0
+          },
+          "seedreach/digest.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 85,
+            "overriden_lines": 0
+          },
+          "seedreach/enrichment/email_finder.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 166,
+            "overriden_lines": 0
+          },
+          "seedreach/followups.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 60,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/extractor.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 219,
+            "overriden_lines": 0
+          },
+          "seedreach/intelligence/scraper.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 204,
+            "overriden_lines": 0
+          },
+          "seedreach/notify.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 100,
+            "overriden_lines": 0
+          },
+          "seedreach/outreach/generator.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 187,
+            "overriden_lines": 0
+          },
+          "seedreach/outreach/gmail_client.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 232,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/hacker_news.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 104,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/job_alerts.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 132,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/launch_hn.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 67,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/product_hunt.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 73,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/yc_directory.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 123,
+            "overriden_lines": 0
+          },
+          "seedreach/tracker.py": {
+            "total_additions": 0,
+            "total_deletions": 0,
+            "accepted_lines": 136,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"d27950332f3ea23886b3b6b481235914993c1ecb","tree":"70404b4ecf8b1f08856505c63803e69eae27010c","files":{"seedreach/briefs.py":"e68a9071b4ba12d8e357b849048a841f580d74ed","seedreach/db.py":"c7c90e8c2032577d6e12f748021b9d76ec83bc04","seedreach/digest.py":"7a74717944fc24587b457f917644884538c43cff","seedreach/enrichment/email_finder.py":"aa46a230c03ca63c508792b59dc7e96c5b0dcde4","seedreach/followups.py":"8cfb22ffec04e10cd971bad84f8007fc20dd569c","seedreach/intelligence/extractor.py":"6936b3dc26292b19d4dbb368e47328ea4d13ef8d","seedreach/intelligence/scraper.py":"7a4a92c0aff17a79e27327028f43781e91b7af7e","seedreach/notify.py":"6708a45600b519c213ebd9a94d18bd9bee6c3398","seedreach/outreach/generator.py":"6a7c700bfbd5061a0ca557e95106c0243c1928de","seedreach/outreach/gmail_client.py":"6b2403ff61e27e0bfdbb126ba1d84d9c74ee9841","seedreach/sourcing/hacker_news.py":"6fcd3fb58a236df3ae082c0a34ba839940813ca8","seedreach/sourcing/job_alerts.py":"8240c0697264e0ce031e190ba0be09f6640b8578","seedreach/sourcing/launch_hn.py":"308c27c34654acb444411df227ea39ba37802698","seedreach/sourcing/product_hunt.py":"5e7d9a5a864cbac6706055548f32499858de471d","seedreach/sourcing/yc_directory.py":"01e89acdb057afc94cbcd4ca2423dc1cc3af8791","seedreach/tracker.py":"a19e5a423d9241c20c79bd45e8481e387bd24b83"},"digest":"ad381cd3904209d5cf26be0c5ddc4350a6b17869744bcdd2a4adb4e2a2bff64a"}
+}
