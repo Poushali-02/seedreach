@@ -531,11 +531,18 @@ pip install "seedreach @ git+https://github.com/Poushali-02/seedreach@<tag>"
 
 ```python
 from seedreach.config import get_settings
-from seedreach.pipeline import build_providers
+from seedreach.db import Database
+from seedreach.pipeline import Finding, Pipeline
 
-for lead in build_providers(get_settings(), "yc")[0].iter_leads():
-    print(lead.url)
+settings = get_settings()
+pipe = Pipeline(settings, Database(settings.db_path), drafting=False)  # research only: no Gmail sign-in
+for found in pipe.find_leads(3, "yc"):
+    if isinstance(found, Finding):  # skips and errors come back as Result
+        print(found.to_dict())  # company, summary, founder, address and how far to trust it, open role...
 ```
+
+`Pipeline.find(url)` does the same for one company. Nothing is drafted and a found company is not marked
+drafted, so the caller keeps track of what it has used.
 
 The package looks for `.env`, `profile.json`, `credentials.json`, `token.json` and `outreach.db` in the
 current folder. Set the `SEEDREACH_HOME` environment variable to use another folder (it can't go in `.env`,

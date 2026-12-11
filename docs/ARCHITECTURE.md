@@ -22,7 +22,9 @@ python main.py run --limit 5
    `ranked_interleave` takes the best-ranked lead waiting at the front of any source instead (for example
    India first, then remote). Companies already in the database, or already seen in this run, are skipped
    at no cost.
-2. **For each lead**, `Pipeline.process`:
+2. **For each lead**, `Pipeline.process` runs two steps. `research` does steps 1 to 6 below and returns a
+   `Finding` (or a skip); `draft` does 7 and 8. `Pipeline.find` and `find_leads` run `research` only, for
+   callers that write the message themselves (`drafting=False` never signs in to Gmail):
    1. Normalises the URL to a domain and checks the database. A company that was drafted or skipped
       before counts as a `duplicate` and is never contacted twice.
    2. With an Apollo key, looks up the company's headcount and skips it if it's over `MAX_EMPLOYEES`,
