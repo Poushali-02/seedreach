@@ -112,3 +112,16 @@ def test_a_stage_corrected_with_mark_wins_over_old_timestamps(tmp_path: Path):
     conn.close()
     a = analyse(db)
     assert a["overall"] == {"drafted": 2, "sent": 1, "bounced": 0, "replied": 0, "delivered": 1}
+
+
+def test_a_database_from_before_the_tracker_gets_an_upgrade_hint(tmp_path: Path):
+    import pytest
+
+    old = tmp_path / "old.db"
+    conn = sqlite3.connect(old)
+    conn.execute("CREATE TABLE companies (domain TEXT, status TEXT, reason TEXT)")
+    conn.execute("INSERT INTO companies VALUES ('a.dev', 'drafted', NULL)")
+    conn.commit()
+    conn.close()
+    with pytest.raises(SystemExit, match="before the tracker"):
+        analyse(old)

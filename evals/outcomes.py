@@ -91,6 +91,10 @@ def analyse(db: Path) -> dict[str, Any]:
     conn = sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
+        columns = {c[1] for c in conn.execute("PRAGMA table_info(companies)")}
+        if not {"stage", "sent_at", "replied_at"} <= columns:
+            raise SystemExit(f"{db} is from before the tracker. Open it once with seedreach (for example "
+                             "`python main.py status` with DB_PATH pointing at it) to upgrade it, then run this again.")
         drafted = conn.execute("SELECT * FROM companies WHERE status = 'drafted'").fetchall()
         skipped = conn.execute("SELECT reason FROM companies WHERE status = 'skipped'").fetchall()
     finally:
