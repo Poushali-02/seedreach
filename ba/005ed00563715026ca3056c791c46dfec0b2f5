@@ -1,0 +1,58 @@
+seedreach/pipeline.py
+  s_b9baf56ccf1243::t_203ce8e4b6cd84 378-383,408,414,424,459-460,468-471,486-488,491-492
+tests/test_core.py
+  s_b9baf56ccf1243::t_a998ae90a4217e 954,962,969-1021
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "ba005ed00563715026ca3056c791c46dfec0b2f5",
+  "branch": "feat/research-step",
+  "prompts": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:bd795b7e90233143a09462de0ec83cb7de4dbb6b4ab3ec0a05f2cbc9f39513d6",
+      "total_additions": 77,
+      "total_deletions": 9,
+      "accepted_lines": 75,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_b9baf56ccf1243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf393475-aa3c-4413-9a27-240956f9b6d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:bd795b7e90233143a09462de0ec83cb7de4dbb6b4ab3ec0a05f2cbc9f39513d6",
+      "stats": {
+        "total_additions": 77,
+        "total_deletions": 9,
+        "accepted_lines": 75,
+        "overriden_lines": 0,
+        "files": {
+          "seedreach/pipeline.py": {
+            "total_additions": 20,
+            "total_deletions": 7,
+            "accepted_lines": 20,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 57,
+            "total_deletions": 2,
+            "accepted_lines": 55,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"ba005ed00563715026ca3056c791c46dfec0b2f5","tree":"b04d245e489f6e2badc78a4a9a6c38a6bba4eb4f","files":{"seedreach/pipeline.py":"35db963a1c4188670371e7060c08943d60b7482d","tests/test_core.py":"795f3ab35bf307d100d16886e65b7817ffd560db"},"digest":"ce15dbf757d0e3a9f311a89175e2402458116ce2fb8378939254c0b2e8b05d89"}
+}
