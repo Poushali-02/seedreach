@@ -17,6 +17,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   same parser, and never uses a page the site still refused. **Tavily** (`TAVILY_API_KEY`) finds a company's
   own team or about page when its homepage links none; results from other sites are dropped, so founder names
   still come only from the company's site. A readable site with a team link uses neither.
+- `python -m evals.coverage`: whether the founder's name is in the text seedreach reads, with no model;
+  `--unnamed N` compares the plain scraper with Firecrawl/Tavily on real companies where no founder was found.
+- `python -m evals.outcomes`: what happened after the drafts, read from the tracker's stages in your own
+  database. Bounce rate (of emails that left the mailbox) and reply rate (of emails delivered), split by where
+  the address came from, lead source, whether a founder name was known, and month, plus where skipped companies are lost. Read-only; no
+  answer key needed.
 - Research without drafting, for programs that write the message themselves: `Pipeline.find(url)` and
   `Pipeline.find_leads(limit, source)` return a `Finding` (company, summary, hook, founder, the address and
   how far to trust it, open role, size, LinkedIn note) with the same checks as `run`, and draft nothing.

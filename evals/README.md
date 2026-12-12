@@ -65,6 +65,25 @@ scored 70% and then 53% "ready to send" on two single runs. So:
   **software skipped** and **startups skipped large** must stay empty.
 - Five runs of 30 pages is 150 model calls. Gemini's free tier allows 500 a day, shared with your real runs.
 
+## 5. Outcomes: what happened after the drafts
+
+```bash
+python -m evals.outcomes             # reads your outreach.db (or --db PATH), never changes it
+```
+
+The other evals score the model against an answer key. This one needs none: the mailbox is the answer key.
+It reads the stages the tracker (`track`) recorded and reports:
+
+- **Bounce rate** (of emails that left the mailbox) and **reply rate** (of emails that were delivered),
+  overall and split by **where the address came from** (on site, pattern from site, guess, generic inbox),
+  **lead source**, whether a **founder name was known** and **month drafted**. (The database keeps the
+  name, not the greeting: a founder's last name alone still gets the team greeting.)
+- **Where companies are lost**: skip reasons grouped and counted, which shows the stage worth improving next.
+
+Run it on the runner's database for the full history (copy it from the runner's `state` branch first). Rates
+on fewer than 10 emails are marked `(few)`: read them as hints, not results. "Draft gone" counts as neither
+sent nor bounced, since without read access the tracker can't tell a deleted draft from a sent one.
+
 ## 6. Coverage: is the founder in the text at all?
 
 ```bash
