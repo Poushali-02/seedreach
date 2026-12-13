@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="docs/logo.png" alt="SeedReach" width="96">
+</p>
+
 # seedreach
 
 [![tests](https://github.com/Poushali-02/seedreach/actions/workflows/tests.yml/badge.svg)](https://github.com/Poushali-02/seedreach/actions/workflows/tests.yml)
