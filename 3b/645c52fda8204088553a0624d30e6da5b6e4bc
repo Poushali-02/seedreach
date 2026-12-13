@@ -1,0 +1,50 @@
+AGENTS.md
+  s_2bbea0eca88021::t_e0989a3c3be08f 1-46,49,51-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "3b645c52fda8204088553a0624d30e6da5b6e4bc",
+  "branch": "docs/agents",
+  "prompts": {
+    "s_2bbea0eca88021": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "648dc80d-6a5a-4055-9504-8584317f9f62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:b1c14ae38e714c98d299ce82be76665c088facd4da684d01076ec0d664641e41",
+      "total_additions": 54,
+      "total_deletions": 0,
+      "accepted_lines": 51,
+      "overriden_lines": 3
+    }
+  },
+  "sessions": {
+    "s_2bbea0eca88021": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "648dc80d-6a5a-4055-9504-8584317f9f62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:b1c14ae38e714c98d299ce82be76665c088facd4da684d01076ec0d664641e41",
+      "stats": {
+        "total_additions": 54,
+        "total_deletions": 0,
+        "accepted_lines": 51,
+        "overriden_lines": 3,
+        "files": {
+          "AGENTS.md": {
+            "total_additions": 54,
+            "total_deletions": 0,
+            "accepted_lines": 51,
+            "overriden_lines": 3
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"3b645c52fda8204088553a0624d30e6da5b6e4bc","tree":"b916cf291a5eb22930327cd1e4da27aa8a368d26","files":{"AGENTS.md":"54cd617d54ff336f45baa493c3f544b86f6a7cea"},"digest":"426097b4bd1cb09d92e1766dee1cb50b404c65463b0503efb34268652ea6af9a"}
+}
