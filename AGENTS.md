@@ -31,8 +31,9 @@ seedreach is also a library (`from seedreach.pipeline import Pipeline, Finding`)
 or tag by other projects. So:
 
 - New abilities go here as **plain importable functions**, not only as CLI commands.
-- Keep the research step usable **without an LLM provider or Gmail** where it can be (`Pipeline(...,
-  drafting=False)`, `find`, `find_leads`); callers may bring their own model.
+- `Pipeline(..., drafting=False)` skips Gmail sign-in only; research still needs an LLM key (the extractor).
+  Keep the parts that need no model (sourcing, scraping, email finding, dedupe) callable on their own, so a
+  caller can bring its own model.
 - Don't rename or remove public functions without a CHANGELOG note: downstream code pins a commit and upgrades
   on purpose.
 
