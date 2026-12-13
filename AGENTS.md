@@ -44,10 +44,13 @@ or tag by other projects. So:
 - **Docs in the same PR:** README (including "How it works" and "Known gaps"), `.env.example`, `CHANGELOG.md`
   under Unreleased, and the pinned Roadmap issue when an issue ships. Grep the docs for the behaviour you change.
 - **Versions:** decided at release from what shipped (features → 0.x.0, fixes only → 0.x.y). Don't plan numbers.
-- **Evals:** never compare versions on fewer than 5 runs each (`python -m evals.run_evals`); single runs of the same code
-  have differed by 17 points. The free Gemini tier allows about 500 requests a day, so budget runs.
-- **Founder names come only from the company's own site.** Third-party pages may help find the site, never the
-  founder. Draft only to an address the email finder trusts; never to a role inbox or a do-not-contact address.
+- **Evals:** never compare versions on fewer than 5 runs each: `python -m evals.run_evals --live` (5 runs by
+  default; without `--live` it only re-scores saved answers). Single runs of the same code have differed by 17
+  points. The free Gemini tier allows about 500 requests a day, so budget runs.
+- **Founder names come only from the company's own site,** with one deliberate exception: for a YC lead whose
+  site names no founder, the company's YC directory page (`yc_founders`). Other third-party pages may help find
+  pages, never the founder. Draft only to an address the email finder trusts; never to a role inbox or a
+  do-not-contact address.
 - **No real people or companies in tests or docs** that aren't already public examples: use Acme, Shiplog, Ada.
 - **No secrets in git or output.** `.env`, `credentials.json`, `token.json`, `profile.json` and `outreach.db`
   are git-ignored and stay that way.
