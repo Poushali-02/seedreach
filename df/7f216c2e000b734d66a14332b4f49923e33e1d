@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "df7f216c2e000b734d66a14332b4f49923e33e1d",
+  "branch": "feat/brand-logo",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"df7f216c2e000b734d66a14332b4f49923e33e1d","tree":"207c506d86bf0b6a0f6372b4f361adca3a05e5fc","files":{},"digest":"5c52534d563411c786beb35b40725d442125ed7cefcf4ad4aa4cdb45a0975baa"}
+}
