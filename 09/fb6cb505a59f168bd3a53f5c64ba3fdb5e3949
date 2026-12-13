@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "09fb6cb505a59f168bd3a53f5c64ba3fdb5e3949",
+  "branch": "docs/agents",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"09fb6cb505a59f168bd3a53f5c64ba3fdb5e3949","tree":"d6706da34e4d651a4469f06754e4f6bdb0bc737e","files":{},"digest":"dab382bbd355e8a47ca0135b4bb03f390666ab3f5b7de39c354b625c515949cb"}
+}
