@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "f187fe4dc4764b38f0503bc1be187b27dedd4058",
+  "branch": "feat/email-finder-chain",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"f187fe4dc4764b38f0503bc1be187b27dedd4058","tree":"db16a33c39ef8cbdcddb2a6e6b3777ab9c9b2a55","files":{},"digest":"67254a63d95a71c5970bdc81f8da977fec33d62020ff4f5ab9ac97f0768d5f69"}
+}
