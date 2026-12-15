@@ -1,0 +1,66 @@
+CHANGELOG.md
+  s_46b724d4b2fda2::t_4471837bc68d1b 8,10-11,62-65,367-369
+README.md
+  s_46b724d4b2fda2::t_ea6e2816c3903d 18
+pyproject.toml
+  s_46b724d4b2fda2::t_ea6e2816c3903d 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "33c087d2524165fd330dc1bd23395138d405b48a",
+  "branch": "release/v0.10.0",
+  "prompts": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:c4af5f90ed6c4f0cb7d29a551bac8ef060787fc306116623d8ae61dc3d4f2b5c",
+      "total_additions": 12,
+      "total_deletions": 8,
+      "accepted_lines": 12,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:c4af5f90ed6c4f0cb7d29a551bac8ef060787fc306116623d8ae61dc3d4f2b5c",
+      "stats": {
+        "total_additions": 12,
+        "total_deletions": 8,
+        "accepted_lines": 12,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 10,
+            "total_deletions": 6,
+            "accepted_lines": 10,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"33c087d2524165fd330dc1bd23395138d405b48a","tree":"581a9154a40266dad0c6465cbb352bf58dd975b8","files":{"CHANGELOG.md":"3a9d2849b0539d8a3cc28459c5e4d90e899f88a0","README.md":"1c8fc9b9377fd14999109522c9d0aaf5306e777c","pyproject.toml":"275d5ae2bac18d1fe41c68cd7d0586dbf5752659"},"digest":"fa197230b8a94805e1adad8fef28b9fb723306ef7c8834a51c752c936680bf86"}
+}
