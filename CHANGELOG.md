@@ -5,13 +5,6 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
-### Added
-
-- Hunter as an email-finder service (`HUNTER_API_KEY`, optional). It runs after the founder's own address on the
-  site and before the site-format guess, and only an address Hunter verified (`valid`) is used. A 401, 403 or 429
-  (bad key, rate limit, credits used up) turns it off for the rest of the run. `EmailFinder.finders` is the
-  ordered list of services, so more can follow.
-
 ### Changed
 
 - `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
@@ -20,6 +13,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   paragraph, and every `keywords` topic still needs a `projects` entry.
 
 ### Added
+- Hunter as an email-finder service (`HUNTER_API_KEY`, optional). It runs after the founder's own address on the
+  site and before the site-format guess, and only an address Hunter verified (`valid`) is used. A 401, 403 or 429
+  (bad key, rate limit, credits used up) turns it off for the rest of the run. `EmailFinder.finders` is the
+  ordered list of services, so more can follow.
 - A subject line for each company: a few words about their product or the engineering question in the hook
   (for example "Timeline sync with coding agents"), never job-ad wording. It comes from a separate small
   prompt that sees only the name, summary and hook, and runs only for a company with a trusted address, so
