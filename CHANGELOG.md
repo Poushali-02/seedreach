@@ -15,10 +15,11 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ### Added
 - Funding news as a lead source (`--source funding`, also in `all`), first written by `amit-dev01` (#102, closes
   #14): startups that just raised, from the TechCrunch startups, Inc42 and Entrackr RSS feeds. Only headlines
-  announcing a raise are read, `robots.txt` is respected, and the company's site is the first link inside the
-  article text that the headline names. Inc42 and Entrackr leads count as `India` for `PREFER_REGIONS`. Also
-  importable: `funding_leads()`, `extract_company_url()` and `is_funding_title()` in
-  `seedreach.sourcing.funding_news`.
+  announcing a raise are read, `robots.txt` is respected (RFC 9309 wildcards, checked at every redirect, and
+  an unreadable one means stay away), and the company's site is a link inside the article text that the
+  headline names, the one who raised first. Inc42 and Entrackr leads count as `India` for `PREFER_REGIONS`,
+  and their feeds are read first when it prefers India. Also importable: `funding_leads()`,
+  `extract_company_url()`, `is_funding_title()` and `RobotRules` in `seedreach.sourcing.funding_news`.
 - Investors' sites (`INVESTOR_HOSTS` in `seedreach.utils`), app-store pages, Facebook, Instagram, WhatsApp, Google
   News and Entrackr are no longer taken for a company's own site; `non_company_kind()` can now return `"investor"`.
 - Email-finder services, tried in order: Hunter, Prospeo, Tomba, Snov, Findymail (each optional, by key:

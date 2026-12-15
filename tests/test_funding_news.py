@@ -13,7 +13,9 @@ from seedreach.sourcing.funding_news import (
     FEEDS,
     FundingNewsProvider,
     RobotChecker,
+    RobotRules,
     extract_company_url,
+    feeds_for,
     funding_leads,
     is_funding_title,
 )
@@ -40,6 +42,8 @@ def test_feed_urls():
     "Exclusive: Shiplog secures Rs 48 Cr in seed round",
     "Acme closes a $5 Mn Series A round",
     "Founders raise $24.5M to bring military tactics to disasters",
+    "Shiplog hits $3.75B valuation 8 months after its last mega-raise",
+    "Acme lands seed funding from angels",
 ])
 def test_funding_titles_are_kept(title):
     assert is_funding_title(title)
@@ -49,6 +53,8 @@ def test_funding_titles_are_kept(title):
     "StrictlyVC is going to Mountain View: join us February 4",
     "Acme brings its AI agent to Messages",
     "Shiplog IPO closes with 132X subscription",
+    "Shiplog raises prices for its enterprise plan",
+    "Acme secures a government contract",
     "",
 ])
 def test_other_titles_are_dropped(title):
@@ -100,10 +106,61 @@ def test_a_link_the_title_does_not_name_is_ignored():
     assert extract_company_url(html, "https://techcrunch.com/x/", "Founders raise $24.5M for disaster response") is None
 
 
+def test_the_company_that_raised_wins_over_the_investor_named_after_it():
+    html = ('<article><a href="https://shiplogcapital.com">Shiplog Capital</a> led the round in '
+            '<a href="https://acme.dev">Acme</a>.</article>')
+    assert extract_company_url(html, "https://techcrunch.com/x/", "Acme raises $5M from Shiplog Capital") == "https://acme.dev"
+    # No raise verb, so who raised isn't clear: the first link the headline names.
+    title = "Shiplog Capital leads $5 Mn Series A round in dessert brand Acme"
+    assert extract_company_url(html, "https://entrackr.com/x/", title) == "https://shiplogcapital.com"
+
+
+def test_malformed_links_are_skipped():
+    html = '<article><a href="http://[acme.dev/">Acme</a> <a href="https://acme.dev/">Acme</a></article>'
+    assert extract_company_url(html, "https://techcrunch.com/x/", "Acme raises $1M") == "https://acme.dev"
+
+
+@pytest.mark.parametrize("url, allowed", [
+    ("https://news.example/buzz/acme-raises/", True),
+    ("https://news.example/buzz/acme-raises/?page=2", False),  # Disallow: /*?*
+    ("https://news.example/buzz/acme-raises/?utm_source=x", True),  # the longer Allow: /*?*utm_* wins
+    ("https://news.example/stories/acme/print", False),  # Disallow: /stories/*/print$
+    ("https://news.example/stories/acme/printed", True),  # $ anchors the end
+    ("https://news.example/wp-admin/admin-ajax.php", True),  # longer Allow wins over Disallow: /wp-admin/
+    ("https://news.example/wp-admin/edit.php", False),
+])
+def test_robots_rules_follow_rfc_9309(url, allowed):
+    text = """
+User-agent: *
+Allow: /
+Disallow: /*?*
+Allow: /*?*utm_*
+Disallow: /stories/*/print$
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+User-agent: OtherBot
+Disallow: /
+"""
+    assert RobotRules.parse(text, "Mozilla/5.0 TestAgent/1.0").allows(url) is allowed
+
+
+def test_robots_group_for_our_agent_replaces_the_star_group():
+    text = "User-agent: *\nDisallow: /\n\nUser-agent: testagent\nAllow: /\nDisallow: /drafts/\n"
+    rules = RobotRules.parse(text, "Mozilla/5.0 TestAgent/1.0")
+    assert rules.allows("https://news.example/buzz/") and not rules.allows("https://news.example/drafts/x")
+
+
 def test_robot_checker_follows_robots_txt():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "refuses.example" and request.url.path == "/robots.txt":
             return httpx.Response(403)
+        if request.url.host == "broken.example" and request.url.path == "/robots.txt":
+            return httpx.Response(503)
+        if request.url.host == "down.example":
+            raise httpx.ConnectError("down")
+        if request.url.host == "none.example" and request.url.path == "/robots.txt":
+            return httpx.Response(404)
         if request.url.path == "/robots.txt":
             return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
         return httpx.Response(200, text="ok")
@@ -112,6 +169,10 @@ def test_robot_checker_follows_robots_txt():
     assert not checker.is_allowed("https://news.example/private/acme-raises")
     assert checker.is_allowed("https://news.example/buzz/acme-raises")
     assert not checker.is_allowed("https://refuses.example/buzz/acme-raises")
+    assert not checker.is_allowed("https://broken.example/buzz/acme-raises")  # 5xx: assume disallowed
+    assert not checker.is_allowed("https://down.example/buzz/acme-raises")  # unreachable: same
+    assert checker.is_allowed("https://none.example/buzz/acme-raises")  # no robots.txt: allowed
+    assert not checker.is_allowed("http://[news.example/buzz/")  # malformed: never fetched
 
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
@@ -122,7 +183,9 @@ FEED = """<?xml version="1.0" encoding="UTF-8"?>
         <link>https://techcrunch.com/2026/12/10/strictlyvc-event/</link></item>
   <item><title>Shiplog raises a seed round</title>
         <link>https://techcrunch.com/private/shiplog-raises/</link></item>
-  <item><title>Acme raises again, a week later</title>
+  <item><title>Shiplog raises $2M after a move</title>
+        <link>https://techcrunch.com/2026/12/12/moved/</link></item>
+  <item><title>Acme raises $3M again, a week later</title>
         <link>https://techcrunch.com/2026/12/16/acme-again/</link></item>
 </channel></rss>"""
 
@@ -135,6 +198,8 @@ def _client(requested: list[str]) -> httpx.Client:
             return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
         if url.endswith("/feed/"):
             return httpx.Response(200, content=FEED.encode())
+        if "moved" in url:
+            return httpx.Response(301, headers={"location": "https://techcrunch.com/private/acme-moved/"})
         if "acme" in url:
             return httpx.Response(200, text=_page("techcrunch.html"))
         return httpx.Response(404)
@@ -152,12 +217,18 @@ def test_funding_leads_from_a_feed():
     assert leads[0].context == "Acme raises $15M as it bets ads can pay for free AI tools. Ads pay for it."
     assert not any("strictlyvc-event" in u for u in requested)  # not a funding item: never fetched
     assert not any("/private/" in u for u in requested if not u.endswith("robots.txt"))  # robots.txt says no
+    assert any(u.endswith("/moved/") for u in requested)  # its redirect target is disallowed: not followed
 
 
 def test_regions_come_from_the_feed():
     feeds = (("https://inc42.com/feed/", ("India",)),)
     leads = list(funding_leads(_client([]), "TestAgent/1.0", feeds))
     assert leads and all(lead.regions == ("India",) for lead in leads)
+
+
+def test_preferred_regions_feeds_come_first():
+    assert feeds_for("") == list(FEEDS)
+    assert [regions for _, regions in feeds_for("India")] == [("India",), ("India",), ()]
 
 
 def test_an_unreachable_feed_is_skipped():

@@ -303,11 +303,14 @@ notes across monorepo packages. Would love to connect.
 - **Product Hunt**: reads the public feed and follows each post's outbound link. Best effort: Product Hunt
   sometimes blocks scrapers, in which case this source yields nothing.
 - **Funding news** (`funding`, first written by `amit-dev01`): startups that just raised, from the RSS feeds of
-  TechCrunch (startups), Inc42 and Entrackr. Only items whose headline announces a raise (raises, funding, seed,
-  Series A and the like) are read, and only where the site's `robots.txt` allows it. The company's site is the
-  first link **inside the article text** whose name or domain the headline mentions, so the site's menus,
+  TechCrunch (startups), Inc42 and Entrackr. Only items whose headline announces a raise are read (funding,
+  seed or Series A, or "raises", "bags", "secures" or "nabs" with an amount), and only where the site's
+  `robots.txt` allows it, checked again at every redirect; a site whose `robots.txt` can't be read is left
+  alone. The company's site is a link **inside the article text** whose name or domain the headline mentions,
+  preferring the one who raised ("Acme raises $5M from Shiplog Capital" gives Acme), so the site's menus,
   newsletters and events, the investors and quoted sources are not taken for it; news sites, social networks,
   app stores and well-known investors never count. An article with no such link is dropped, not guessed.
+  With `PREFER_REGIONS=India`, the Inc42 and Entrackr feeds are read first.
 - **Extraction**: the LLM must return JSON matching a Pydantic schema (company, summary, domain, founder
   name, one-sentence technical hook). A company worth writing to then gets its own subject line from a
   separate small prompt. Invalid output is retried once, and busy errors are retried with

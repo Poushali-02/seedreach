@@ -12,14 +12,13 @@ import logging
 import re
 from typing import Iterable, Iterator, Optional
 from urllib.parse import urljoin, urlparse
-from urllib.robotparser import RobotFileParser
 
 import feedparser
 import httpx
 from bs4 import BeautifulSoup, Tag
 
 from seedreach.config import Settings
-from seedreach.sourcing.base import BaseSourcingProvider, Lead
+from seedreach.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
 from seedreach.utils import is_company_host, registered_domain, strip_markdown
 
 log = logging.getLogger(__name__)
@@ -35,19 +34,37 @@ FEEDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 # TechCrunch and Inc42 use WordPress's `.entry-content`; Entrackr's text sits in `#article-content-section`.
 BODY_SELECTORS = (".entry-content", "#article-content-section", "article")
 
-# "Acme raises $5M", "Shiplog bags ₹40 Cr", "seed round", "Series A". Events and opinion pieces don't match.
-_FUNDING_TITLE = re.compile(r"\b(raises?|raised|raising|funding|seed|series [a-h]|bags|secures|nabs)\b", re.I)
+MAX_REDIRECTS = 5
+
+# Words that mean a round on their own: "seed funding", "Series A", "pre-seed round".
+_ROUND = re.compile(r"\b(funding|seed|series [a-h]|pre-series)\b", re.I)
+# Verbs that mean a round only next to an amount: "Acme raises $5M" but not "Acme raises prices".
+_RAISE_VERB = re.compile(r"\b(raises?|raised|raising|bags|secures|nabs)\b", re.I)
+_AMOUNT = re.compile(
+    r"([$₹€£]\s?\d|\b(rs\.?|inr|usd|eur)\s?\d"
+    r"|\b\d+(\.\d+)?\s?(k|m|mn|mln|million|b|bn|billion|cr|crore|lakh)\b)",
+    re.I,
+)
 _WORDS = re.compile(r"[a-z0-9]+")
 
 
 def is_funding_title(title: str) -> bool:
-    """True when a headline announces a raise (raises / funding / seed / series and the like)."""
-    return bool(_FUNDING_TITLE.search(title or ""))
+    """True when a headline announces a raise: a round word (funding, seed, Series A), or a raise verb
+    (raises, bags, secures, nabs) with an amount ("$5M", "₹40 Cr", "Rs 48 Cr")."""
+    title = title or ""
+    return bool(_ROUND.search(title) or (_RAISE_VERB.search(title) and _AMOUNT.search(title)))
 
 
 def _words(text: str) -> str:
     """"Acme's $5M Seed" -> " acme s 5m seed ": lower-case words with a space on each side, for whole-word search."""
     return " " + " ".join(_WORDS.findall(text.lower())) + " "
+
+
+def _subject(title: str) -> str:
+    """The words before the raise verb, which name who raised: "Acme raises $5M from Shiplog" -> "Acme".
+    Empty when the headline has no raise verb ("Shiplog leads Acme's Series A")."""
+    match = _RAISE_VERB.search(title)
+    return title[: match.start()] if match else ""
 
 
 def article_body(soup: BeautifulSoup) -> Optional[Tag]:
@@ -58,25 +75,38 @@ def article_body(soup: BeautifulSoup) -> Optional[Tag]:
     return None
 
 
+def _named(text: str, label: str, words: str) -> bool:
+    return (len(text) >= 3 and f" {text} " in words) or (len(label) >= 3 and f" {label} " in words)
+
+
 def extract_company_url(html: str, article_url: str, title: str) -> Optional[str]:
-    """The funded company's own site, from the first link in the article body that the title names.
+    """The funded company's own site, from a link in the article body that the title names.
 
     Only links inside the article body count, so the site's menus and footer (its newsletter, its events)
     can't be taken for the company. A link counts when the headline names it, by the link text ("Acme")
-    or the domain (acme.dev): the funded company is in the headline, while its investors, other companies
-    mentioned in passing and sources quoted usually aren't. News sites, job boards, social networks, app
-    stores and investors' sites never count. Returns the site's home page, or None.
+    or the domain (acme.dev): the funded company is in the headline, while other companies mentioned in
+    passing and sources quoted usually aren't. When the headline says who raised ("Acme raises $5M from
+    Shiplog Capital"), a link naming them wins over one naming the investor, wherever it is in the body.
+    News sites, job boards, social networks, app stores and known investors never count.
+    Returns the site's home page, or None.
     """
     soup = BeautifulSoup(html, "html.parser")
     body = article_body(soup)
     if body is None:
         return None
-    article_domain = registered_domain(urlparse(article_url).hostname or "")
-    headline = _words(title)
+    try:
+        article_domain = registered_domain(urlparse(article_url).hostname or "")
+    except ValueError:
+        return None
+    headline, subject = _words(title), _words(_subject(title))
+    first_named: Optional[str] = None
 
     for a in body.find_all("a", href=True):
-        parsed = urlparse(urljoin(article_url, a["href"].strip()))
-        host = (parsed.hostname or "").lower()
+        try:
+            parsed = urlparse(urljoin(article_url, a["href"].strip()))
+            host = (parsed.hostname or "").lower()
+        except ValueError:
+            continue  # a malformed link, such as an unclosed [IPv6] host
         if parsed.scheme not in ("http", "https") or "." not in host:
             continue
         domain = registered_domain(host)
@@ -84,38 +114,122 @@ def extract_company_url(html: str, article_url: str, title: str) -> Optional[str
             continue  # the news site's own pages, other news, socials, app stores, investors
         text = _words(a.get_text(" ", strip=True)).strip()
         label = domain.split(".")[0]
-        named = (len(text) >= 3 and f" {text} " in headline) or (len(label) >= 3 and f" {label} " in headline)
-        if named:
+        if _named(text, label, subject):
             return f"https://{host}"
-    return None
+        if first_named is None and _named(text, label, headline):
+            first_named = f"https://{host}"
+    return first_named
+
+
+def _rule_regex(path: str) -> re.Pattern[str]:
+    """A robots.txt path pattern as a regex: `*` matches anything, a final `$` anchors the end (RFC 9309)."""
+    anchored = path.endswith("$")
+    body = re.escape(path[:-1] if anchored else path).replace(r"\*", ".*")
+    return re.compile(body + ("$" if anchored else ""))
+
+
+class RobotRules:
+    """The robots.txt rules for one site and user agent, matched as RFC 9309 says: the longest matching
+    pattern wins, Allow wins a tie, and `*` and `$` are wildcards."""
+
+    def __init__(self, rules: list[tuple[bool, str]] = (), *, disallow_all: bool = False) -> None:
+        self.disallow_all = disallow_all
+        self._rules = [(allow, len(path), _rule_regex(path)) for allow, path in rules if path]
+
+    @classmethod
+    def parse(cls, text: str, user_agent: str) -> "RobotRules":
+        """Keep the groups naming our user agent, or else the `*` groups."""
+        groups: list[tuple[list[str], list[tuple[bool, str]]]] = []
+        agents: list[str] = []
+        rules: list[tuple[bool, str]] = []
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (part.strip() for part in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if rules:  # a user-agent line after rules starts a new group
+                    groups.append((agents, rules))
+                    agents, rules = [], []
+                agents.append(value.lower())
+            elif key in ("allow", "disallow") and agents:
+                rules.append((key == "allow", value))
+        if agents:
+            groups.append((agents, rules))
+
+        ua = user_agent.lower()
+        mine = [r for names, rs in groups for r in rs if any(n != "*" and n in ua for n in names)]
+        if not mine:
+            mine = [r for names, rs in groups for r in rs if "*" in names]
+        return cls(mine)
+
+    def allows(self, url: str) -> bool:
+        if self.disallow_all:
+            return False
+        parsed = urlparse(url)
+        path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+        best: Optional[tuple[int, bool]] = None  # (length, allow)
+        for allow, length, pattern in self._rules:
+            if pattern.match(path) and (best is None or length > best[0] or (length == best[0] and allow)):
+                best = (length, allow)
+        return True if best is None else best[1]
 
 
 class RobotChecker:
-    """robots.txt rules, fetched once per site and cached. A site whose robots.txt refuses us (401/403)
-    is treated as disallowing everything; one without a robots.txt (404) or unreachable allows everything."""
+    """robots.txt rules, fetched once per site and cached for the run.
+
+    No robots.txt (404 and other 4xx answers) allows everything. A site that can't be reached or answers
+    5xx is treated as disallowing everything, as RFC 9309 asks, and so is one that refuses us the file
+    (401/403), to be safe.
+    """
 
     def __init__(self, client: httpx.Client, user_agent: str) -> None:
         self.client = client
         self.user_agent = user_agent
-        self._parsers: dict[str, RobotFileParser] = {}
+        self._rules: dict[str, RobotRules] = {}
 
     def is_allowed(self, url: str) -> bool:
-        parsed = urlparse(url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
-        if origin not in self._parsers:
-            rp = RobotFileParser()
+        try:
+            parsed = urlparse(url)
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+        except ValueError:
+            return False
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return False
+        if origin not in self._rules:
             try:
                 resp = self.client.get(f"{origin}/robots.txt")
-                if resp.status_code in (401, 403):
-                    rp.parse(["User-agent: *", "Disallow: /"])
-                elif resp.status_code < 400:
-                    rp.parse(resp.text.splitlines())
+                if resp.status_code >= 500 or resp.status_code in (401, 403):
+                    rules = RobotRules(disallow_all=True)
+                elif resp.status_code >= 400:
+                    rules = RobotRules()
                 else:
-                    rp.parse([])
+                    rules = RobotRules.parse(resp.text, self.user_agent)
             except httpx.HTTPError:
-                rp.parse([])
-            self._parsers[origin] = rp
-        return self._parsers[origin].can_fetch(self.user_agent, url)
+                rules = RobotRules(disallow_all=True)
+            self._rules[origin] = rules
+        return self._rules[origin].allows(url)
+
+
+def fetch_allowed(client: httpx.Client, robots: RobotChecker, url: str) -> Optional[httpx.Response]:
+    """GET a page, following redirects by hand so robots.txt is checked for every address on the way.
+    None when robots.txt refuses one of them, there are too many redirects, or the request fails."""
+    for _ in range(MAX_REDIRECTS + 1):
+        if not robots.is_allowed(url):
+            log.debug("robots.txt disallows %s; skipping", url)
+            return None
+        try:
+            resp = client.get(url, follow_redirects=False)
+            if not resp.is_redirect:
+                resp.raise_for_status()
+                return resp
+            url = urljoin(str(resp.url), resp.headers.get("location", ""))
+        except (httpx.HTTPError, ValueError) as exc:
+            log.debug("Could not fetch article %s: %s", url, exc)
+            return None
+    log.debug("Too many redirects for %s", url)
+    return None
 
 
 def funding_leads(
@@ -125,9 +239,10 @@ def funding_leads(
 ) -> Iterator[Lead]:
     """Leads from funding news, lazily: one article is fetched only when the next lead is asked for.
 
-    For each feed, items whose title doesn't announce a raise are skipped without fetching the article,
-    as are articles robots.txt disallows. An article whose body doesn't link the company is dropped rather
-    than guessed. Never raises on network or feed problems: that feed is logged and skipped.
+    Feeds are read in the order given. Items whose title doesn't announce a raise are skipped without
+    fetching the article, as are articles robots.txt disallows. An article whose body doesn't link the
+    company is dropped rather than guessed. Never raises on network or feed problems: that feed or that
+    article is logged and skipped.
     """
     robots = RobotChecker(client, user_agent)
     seen: set[str] = set()
@@ -145,16 +260,9 @@ def funding_leads(
             article_url = (entry.get("link") or "").strip()
             if not article_url or not is_funding_title(title):
                 continue
-            if not robots.is_allowed(article_url):
-                log.debug("robots.txt disallows %s; skipping", article_url)
+            page = fetch_allowed(client, robots, article_url)
+            if page is None:
                 continue
-            try:
-                page = client.get(article_url)
-                page.raise_for_status()
-            except httpx.HTTPError as exc:
-                log.debug("Could not fetch article %s: %s", article_url, exc)
-                continue
-
             company_url = extract_company_url(page.text, str(page.url), title)
             if not company_url or company_url in seen:
                 continue
@@ -162,6 +270,13 @@ def funding_leads(
             summary = BeautifulSoup(entry.get("summary") or "", "html.parser").get_text(" ", strip=True)
             context = strip_markdown(f"{title}. {summary}")[:300]
             yield Lead(url=company_url, source="funding", context=context or None, regions=regions)
+
+
+def feeds_for(prefer_regions: str) -> list[tuple[str, tuple[str, ...]]]:
+    """FEEDS with the preferred regions' feeds first (stable), since a run ranks each source's next lead
+    only, so a source must yield its preferred-region leads first. Unchanged without PREFER_REGIONS."""
+    preferences = parse_preferences(prefer_regions)
+    return sorted(FEEDS, key=lambda feed: region_rank(feed[1], preferences))
 
 
 class FundingNewsProvider(BaseSourcingProvider):
@@ -175,4 +290,4 @@ class FundingNewsProvider(BaseSourcingProvider):
         )
 
     def iter_leads(self) -> Iterator[Lead]:
-        return funding_leads(self.client, self.settings.user_agent)
+        return funding_leads(self.client, self.settings.user_agent, feeds_for(self.settings.prefer_regions))
