@@ -69,7 +69,8 @@ def company_text(company: CompanyProfile) -> str:
 
 
 def _short(company: CompanyProfile, profile: Profile, name: str, greeting: str, role: str) -> list[str]:
-    proof = _first_sentence(profile.projects_for(company.core_domain, company_text(company))[0])
+    paragraphs = profile.projects_for(company.core_domain, company_text(company))
+    proof = _first_sentence(paragraphs[0] if paragraphs else profile.experience)  # no projects: your experience
     ask = (profile.ask or DEFAULT_ASK).replace("{company}", name)
     return [
         greeting,

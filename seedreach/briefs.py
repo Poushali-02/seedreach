@@ -58,7 +58,8 @@ Rules:
 - recent: up to 3 short items on launches, releases, funding or news the text mentions, with dates when
   given. Empty if none.
 - project_angle: one sentence on which of the engineer's projects (listed below the website) is closest to
-  their work, and why it matters to them. Name the project.
+  their work, and why it matters to them. Name the project. If no projects are listed, use the engineer's
+  experience (also below) instead; never invent a project.
 - questions: exactly 5 specific questions the engineer could ask the founder about the product, its
   engineering challenges or the internship, each grounded in the text. No generic questions.
 - Plain sentences: no markdown, no emoji, no flattery."""
@@ -181,7 +182,8 @@ def write_brief(url: str, company: str, scraper: Scraper, extractor: Extractor, 
     """Read the site and ask for the brief. Raises ScrapeError / ExtractionError."""
     page = scraper.fetch(url)
     user = (f"The founder of {company} replied. Write the brief.\n\n<website>\n{page.as_prompt_text()}\n</website>\n\n"
-            f"The engineer's projects:\n{_projects(profile)}")
+            f"The engineer's projects:\n{_projects(profile) or '(none listed)'}\n\n"
+            f"The engineer's experience:\n{profile.experience}")
     return extractor.ask(user, SYSTEM_PROMPT, CompanyBrief, TOOL_NAME)
 
 

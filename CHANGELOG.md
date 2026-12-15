@@ -5,6 +5,13 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Changed
+
+- `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
+  first sentence of `experience` in a short email and leaves the projects paragraph out of a long one.
+  `Profile.projects` defaults to `{}` and `projects_for()` can now return `[]`. Entries that exist still need a
+  paragraph, and every `keywords` topic still needs a `projects` entry.
+
 ### Added
 - A subject line for each company: a few words about their product or the engineering question in the hook
   (for example "Timeline sync with coding agents"), never job-ad wording. It comes from a separate small
