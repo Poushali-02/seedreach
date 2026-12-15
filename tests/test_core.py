@@ -176,12 +176,37 @@ def test_projects_are_optional(tmp_path: Path):
     assert bare.projects == {} and bare.projects_for("DevTools", "anything") == []
     path.write_text(json.dumps({**no_projects, "projects": {"Fintech": ["I built a ledger."]}}), encoding="utf-8")
     assert load_profile(path).projects_for("DevTools") == []  # no "Other": nothing, not a KeyError
-    path.write_text(json.dumps({**no_projects, "projects": ["Other"]}), encoding="utf-8")
-    with pytest.raises(ProfileError, match="must be an object"):
-        load_profile(path)
+    for wrong in (["Other"], [], None, ""):  # only a missing key means "no projects"
+        path.write_text(json.dumps({**no_projects, "projects": wrong}), encoding="utf-8")
+        with pytest.raises(ProfileError, match="must be an object"):
+            load_profile(path)
     path.write_text(json.dumps({**no_projects, "keywords": {"Sports": ["cricket"]}}), encoding="utf-8")
     with pytest.raises(ProfileError, match="keywords"):
         load_profile(path)
+
+
+def test_a_reply_brief_without_projects_is_grounded_in_experience():
+    from seedreach.briefs import SYSTEM_PROMPT, write_brief
+
+    seen = {}
+
+    class Page:
+        def as_prompt_text(self):
+            return "Shiplog ships changelogs."
+
+    class Scraper:
+        def fetch(self, url):
+            return Page()
+
+    class Ex:
+        def ask(self, user, system, schema, tool):
+            seen["user"], seen["system"] = user, system
+            return "brief"
+
+    bare = dataclasses.replace(PROFILE, projects={}, keywords={}, experience="I interned at Acme on payments.")
+    assert write_brief("https://shiplog.dev", "Shiplog", Scraper(), Ex(), bare) == "brief"
+    assert "(none listed)" in seen["user"] and "I interned at Acme on payments." in seen["user"]
+    assert "never invent a project" in seen["system"]
 
 
 def test_without_projects_emails_quote_experience():

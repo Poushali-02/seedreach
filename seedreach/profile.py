@@ -78,7 +78,7 @@ def load_profile(path: Path | None = None) -> Profile:
 
     if data.get("email_style", "short") not in ("short", "long"):
         raise ProfileError(f'"email_style" in {path.name} must be "short" or "long".')
-    projects = data.get("projects") or {}
+    projects = data.get("projects", {})  # only a missing key defaults: [] or null is a mistake, not "none"
     if not isinstance(projects, dict):
         raise ProfileError('"projects" must be an object: topic -> paragraphs (an "Other" entry is the fallback).')
     data["projects"] = {k: [v] if isinstance(v, str) else list(v) for k, v in projects.items()}
