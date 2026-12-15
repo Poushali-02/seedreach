@@ -1,0 +1,66 @@
+seedreach/briefs.py
+  s_aa68027f5aebe5::t_9c66294496d1a0 61-62,185-186
+seedreach/profile.py
+  s_aa68027f5aebe5::t_9c66294496d1a0 81
+tests/test_core.py
+  s_aa68027f5aebe5::t_5f1cc26bfdff9e 179-182,188-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "b49e272212f308cc773fa651664cd65e87e83d93",
+  "branch": "feat/optional-projects",
+  "prompts": {
+    "s_aa68027f5aebe5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f333f82-99cd-48cc-8203-b57ff9df5a62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:84a3b9dc0aa4db4e81f614f57136def24b45162a1f5276b3084266ebdd6605db",
+      "total_additions": 33,
+      "total_deletions": 6,
+      "accepted_lines": 33,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_aa68027f5aebe5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f333f82-99cd-48cc-8203-b57ff9df5a62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:84a3b9dc0aa4db4e81f614f57136def24b45162a1f5276b3084266ebdd6605db",
+      "stats": {
+        "total_additions": 33,
+        "total_deletions": 6,
+        "accepted_lines": 33,
+        "overriden_lines": 0,
+        "files": {
+          "seedreach/briefs.py": {
+            "total_additions": 4,
+            "total_deletions": 2,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "seedreach/profile.py": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 28,
+            "total_deletions": 3,
+            "accepted_lines": 28,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"b49e272212f308cc773fa651664cd65e87e83d93","tree":"aeb45fc56b38abf6dfc12a3177f5534e7838f9ac","files":{"seedreach/briefs.py":"c8ad9b380306e0aac8e900869c8070f57c3dafa1","seedreach/profile.py":"cb1cc11c99f9c69c27d3f2e2156feb550efa7c08","tests/test_core.py":"ef284695bcab3f9c9dea820db467c9f07012740a"},"digest":"c551a5dd126c3f530d92ef34a067464a23805cf9240e19f4d9038dfa617c38ca"}
+}
