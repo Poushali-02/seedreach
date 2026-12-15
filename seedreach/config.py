@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-haiku-5-5"
     apollo_api_key: str = ""
+    # Email-finder services, tried in order after Apollo and the site's own addresses; each off without a key.
+    # Hunter's free plan: 50 credits a month, and a lookup that finds nothing costs none.
+    hunter_api_key: str = ""
     # Optional crawlers, each off without a key. Firecrawl reads a site the plain scraper couldn't (blocked,
     # or built by JavaScript); Tavily finds a company's own team/about page when the homepage links none.
     # The limits are per run, so the free tiers (about 1,000 credits a month each) last.

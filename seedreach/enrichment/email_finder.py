@@ -1,7 +1,8 @@
-"""Find a founder's email: Apollo -> addresses on the site -> a guess in the site's address format.
+"""Find a founder's email: Apollo -> the founder's own address on the site -> email-finder services, in order
+(Hunter first; each one with a key, until one answers or all are out of credits) -> a guess in the site's format.
 
 Every result carries a confidence:
-  verified           Apollo says the mailbox exists
+  verified           Apollo, or a finder service, says the mailbox exists
   on site            a personal address printed on the company's pages
   generic            hello@ / founders@ / team@ printed on the site
   pattern from site  the founder's name in the format the site's own addresses use (first.last@, first@)
@@ -26,6 +27,7 @@ from seedreach.config import Settings
 log = logging.getLogger(__name__)
 
 APOLLO_URL = "https://api.apollo.io/v1/people/match"
+HUNTER_URL = "https://api.hunter.io/v2/email-finder"
 
 # Inboxes nobody reads as a person (or that would be rude to cold-email).
 _BAD_LOCALPARTS = {
@@ -60,7 +62,7 @@ def _at_domain(address: str, domain: str) -> bool:
     host = address.rsplit("@", 1)[1].lower()
     return host == domain or host.endswith("." + domain)
 
-Source = Literal["apollo", "mailto", "heuristic"]
+Source = Literal["apollo", "hunter", "mailto", "heuristic"]
 GUESS = "guess"
 
 
@@ -94,6 +96,9 @@ class EmailFinder:
         self.settings = settings
         self.client = client or httpx.Client(timeout=settings.http_timeout)
         self.apollo_enabled = bool(settings.apollo_api_key)  # off for the run once Apollo refuses the key
+        # Finder services, tried in this order; each is dropped for the rest of the run once it refuses the key
+        # or says its credits are used up (free tiers refill monthly, so the next run tries it again).
+        self.finders = [name for name, key in (("hunter", settings.hunter_api_key),) if key]
 
     # ---- providers -----------------------------------------------------
     def _apollo(self, domain: str, company: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
@@ -124,6 +129,40 @@ class EmailFinder:
         status = person.get("email_status") or "unknown"
         return EmailResult(email, "apollo", "verified" if status == "verified" else f"apollo:{status}")
 
+    def _hunter(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """Hunter's Email Finder. Trusted only when Hunter verified the mailbox ("valid"): accept-all and unknown
+        addresses are as good as a guess. A miss costs no credit."""
+        params = {"domain": domain, "first_name": first, "last_name": last} if last else \
+            {"domain": domain, "full_name": first}
+        try:
+            resp = self.client.get(HUNTER_URL, params=params, headers={"X-API-KEY": self.settings.hunter_api_key})
+        except httpx.HTTPError as exc:
+            log.warning("Hunter lookup failed: %s", exc)
+            return None
+        if resp.status_code in (401, 403, 429):  # bad key, rate limit, or this month's credits are used up
+            self.finders.remove("hunter")
+            log.warning("Hunter lookups are off for this run (HTTP %s): %s", resp.status_code, resp.text[:160])
+            return None
+        if resp.status_code != 200:  # 400 invalid_domain, 451 claimed_email (asked not to be found), 5xx
+            log.debug("Hunter lookup for %s: HTTP %s", domain, resp.status_code)
+            return None
+        try:
+            data = resp.json().get("data") or {}
+        except ValueError:
+            return None
+        email = (data.get("email") or "").lower()
+        status = (data.get("verification") or {}).get("status")
+        if status != "valid" or not _at_domain(email, domain) or is_role_inbox(email.split("@")[0]):
+            return None
+        return EmailResult(email, "hunter", "verified")
+
+    def _services(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """The first finder service, in order, that returns an address it verified."""
+        for name in list(self.finders):
+            if result := getattr(self, f"_{name}")(domain, first, last):
+                return result
+        return None
+
     @staticmethod
     def _site_addresses(domain: str, mailtos: list[str]) -> tuple[list[str], list[str]]:
         """(personal, generic) addresses at the company's domain, minus inboxes nobody reads as a person."""
@@ -153,6 +192,8 @@ class EmailFinder:
         personal, generic = self._site_addresses(domain, mailtos)
         if f and (mine := next((m for m in personal + generic if f in _slug(m.split("@")[0])), None)):
             return EmailResult(mine, "mailto", "on site")
+        if first and (result := self._services(domain, first, last)):  # after the site: credits only when needed
+            return result
         pattern = self._site_pattern(personal)
         if f and pattern and (pattern == "first" or l) and has_mx(domain):
             local = f if pattern == "first" else f"{f}{pattern[5]}{l}"

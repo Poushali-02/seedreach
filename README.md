@@ -108,6 +108,7 @@ cp .env.example .env                     # Windows: copy .env.example .env
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | A named model, so drafts and eval scores don't change when Google moves its `-latest` aliases (on 15 Nov 2026, `gemini-flash-lite-latest` answered as this model). When Google retires it, or requests keep failing as "busy", set another model id from AI Studio. |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id |
 | `APOLLO_API_KEY` | empty | Optional. Apollo's person lookup is a paid-plan API, so most people leave it blank. |
+| `HUNTER_API_KEY` | empty | Optional. Hunter finds a founder address the site doesn't show. Free plan: 50 a month; a miss costs nothing. |
 | `FIRECRAWL_API_KEY` | empty | Optional ([firecrawl.dev](https://www.firecrawl.dev), free tier about 1,000 credits a month). Reads a site the plain scraper couldn't (blocked, or built by JavaScript); a readable site never uses it. |
 | `FIRECRAWL_PAGES_PER_RUN` | `20` | Most Firecrawl page reads in one run (1 credit each) |
 | `TAVILY_API_KEY` | empty | Optional ([tavily.com](https://tavily.com), free tier about 1,000 credits a month). When a homepage links no team or about page, searches the company's own site for one. Only pages on that site are read. |
@@ -310,7 +311,8 @@ notes across monorepo packages. Would love to connect.
   allows. `MAX_EMPLOYEES=0` turns it off.
 - **Email finding**, best first: Apollo-verified (if you set a key; this needs a paid Apollo plan, and on
   the free plan seedreach notices the refusal once and stops asking), the founder's own address on the site,
-  the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
+  an address Hunter verified (with `HUNTER_API_KEY`; only `valid` results, and once Hunter says its credits
+  are used up it is skipped for the rest of the run), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
   then a generic inbox (`hello@`). A bare `{first}@domain` guess is **not drafted**: the company is listed
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
   (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the
@@ -458,7 +460,7 @@ It must be private: Actions logs and the database contain founder email addresse
    gh secret set PROFILE_JSON      -R you/seedreach-runner < profile.json
    gh secret set GEMINI_API_KEY    -R you/seedreach-runner      # paste the key when prompted
    ```
-   Optional: `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, and repo variables `LLM_PROVIDER` / `GEMINI_MODEL` /
+   Optional: `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`, `HUNTER_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, and repo variables `LLM_PROVIDER` / `GEMINI_MODEL` /
    `YC_REGIONS` / `PREFER_REGIONS` (for example `gh variable set PREFER_REGIONS -R you/seedreach-runner
    --body "India,Remote"`).
 5. **Test it:** Actions tab > seedreach > Run workflow, with "dry run" ticked.
