@@ -307,7 +307,8 @@ notes across monorepo packages. Would love to connect.
   seed or Series A, or "raises", "bags", "secures" or "nabs" with an amount), and only where the site's
   `robots.txt` allows it, checked again at every redirect; a site whose `robots.txt` can't be read is left
   alone. The company's site is a link **inside the article text** whose name or domain the headline mentions,
-  preferring the one who raised ("Acme raises $5M from Shiplog Capital" gives Acme), so the site's menus,
+  and only the one who raised when it says who ("Acme raises $5M from Shiplog Capital": Acme, never
+  Shiplog Capital), so the site's menus,
   newsletters and events, the investors and quoted sources are not taken for it; news sites, social networks,
   app stores and well-known investors never count. An article with no such link is dropped, not guessed.
   With `PREFER_REGIONS=India`, the Inc42 and Entrackr feeds are read first.

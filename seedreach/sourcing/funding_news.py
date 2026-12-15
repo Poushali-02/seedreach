@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Iterable, Iterator, Optional
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, unquote, urljoin, urlparse, urlsplit
 
 import feedparser
 import httpx
@@ -86,7 +86,7 @@ def extract_company_url(html: str, article_url: str, title: str) -> Optional[str
     can't be taken for the company. A link counts when the headline names it, by the link text ("Acme")
     or the domain (acme.dev): the funded company is in the headline, while other companies mentioned in
     passing and sources quoted usually aren't. When the headline says who raised ("Acme raises $5M from
-    Shiplog Capital"), a link naming them wins over one naming the investor, wherever it is in the body.
+    Shiplog Capital"), only a link naming them counts, so the investor's site is never taken instead.
     News sites, job boards, social networks, app stores and known investors never count.
     Returns the site's home page, or None.
     """
@@ -99,7 +99,6 @@ def extract_company_url(html: str, article_url: str, title: str) -> Optional[str
     except ValueError:
         return None
     headline, subject = _words(title), _words(_subject(title))
-    first_named: Optional[str] = None
 
     for a in body.find_all("a", href=True):
         try:
@@ -114,17 +113,20 @@ def extract_company_url(html: str, article_url: str, title: str) -> Optional[str
             continue  # the news site's own pages, other news, socials, app stores, investors
         text = _words(a.get_text(" ", strip=True)).strip()
         label = domain.split(".")[0]
-        if _named(text, label, subject):
+        if _named(text, label, subject if subject.strip() else headline):
             return f"https://{host}"
-        if first_named is None and _named(text, label, headline):
-            first_named = f"https://{host}"
-    return first_named
+    return None
+
+
+def _normalize(path: str) -> str:
+    """Percent-encoding made uniform, so `/caf%C3%A9`, `/café` and `/caf%c3%a9` compare equal (RFC 9309)."""
+    return quote(unquote(path), safe="/?&=;:@!$'()*+,~-._")
 
 
 def _rule_regex(path: str) -> re.Pattern[str]:
     """A robots.txt path pattern as a regex: `*` matches anything, a final `$` anchors the end (RFC 9309)."""
     anchored = path.endswith("$")
-    body = re.escape(path[:-1] if anchored else path).replace(r"\*", ".*")
+    body = re.escape(_normalize(path[:-1] if anchored else path)).replace(r"\*", ".*")
     return re.compile(body + ("$" if anchored else ""))
 
 
@@ -167,8 +169,8 @@ class RobotRules:
     def allows(self, url: str) -> bool:
         if self.disallow_all:
             return False
-        parsed = urlparse(url)
-        path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+        parsed = urlsplit(url)  # unlike urlparse, keeps `;parameters` in the path
+        path = _normalize((parsed.path or "/") + (f"?{parsed.query}" if parsed.query else ""))
         best: Optional[tuple[int, bool]] = None  # (length, allow)
         for allow, length, pattern in self._rules:
             if pattern.match(path) and (best is None or length > best[0] or (length == best[0] and allow)):
@@ -179,8 +181,8 @@ class RobotRules:
 class RobotChecker:
     """robots.txt rules, fetched once per site and cached for the run.
 
-    No robots.txt (404 and other 4xx answers) allows everything. A site that can't be reached or answers
-    5xx is treated as disallowing everything, as RFC 9309 asks, and so is one that refuses us the file
+    Redirects to the file are followed. No robots.txt (404 and other 4xx answers) allows everything. A site
+    that can't be reached, answers 5xx or redirects too often is treated as disallowing everything, as RFC 9309 asks, and so is one that refuses us the file
     (401/403), to be safe.
     """
 
@@ -192,6 +194,7 @@ class RobotChecker:
     def is_allowed(self, url: str) -> bool:
         try:
             parsed = urlparse(url)
+            parsed.port  # raises ValueError for a port out of range, before httpx sees it
             origin = f"{parsed.scheme}://{parsed.netloc}"
         except ValueError:
             return False
@@ -199,14 +202,14 @@ class RobotChecker:
             return False
         if origin not in self._rules:
             try:
-                resp = self.client.get(f"{origin}/robots.txt")
-                if resp.status_code >= 500 or resp.status_code in (401, 403):
+                resp = self.client.get(f"{origin}/robots.txt", follow_redirects=True)
+                if resp.status_code >= 500 or resp.status_code in (401, 403) or resp.is_redirect:
                     rules = RobotRules(disallow_all=True)
                 elif resp.status_code >= 400:
                     rules = RobotRules()
                 else:
                     rules = RobotRules.parse(resp.text, self.user_agent)
-            except httpx.HTTPError:
+            except (httpx.HTTPError, httpx.InvalidURL):
                 rules = RobotRules(disallow_all=True)
             self._rules[origin] = rules
         return self._rules[origin].allows(url)
@@ -225,7 +228,7 @@ def fetch_allowed(client: httpx.Client, robots: RobotChecker, url: str) -> Optio
                 resp.raise_for_status()
                 return resp
             url = urljoin(str(resp.url), resp.headers.get("location", ""))
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             log.debug("Could not fetch article %s: %s", url, exc)
             return None
     log.debug("Too many redirects for %s", url)
@@ -251,7 +254,7 @@ def funding_leads(
             resp = client.get(feed_url)
             resp.raise_for_status()
             entries = feedparser.parse(resp.content).entries
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             log.warning("Funding news feed unavailable (%s): %s", feed_url, exc)
             continue
 

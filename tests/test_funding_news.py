@@ -110,6 +110,9 @@ def test_the_company_that_raised_wins_over_the_investor_named_after_it():
     html = ('<article><a href="https://shiplogcapital.com">Shiplog Capital</a> led the round in '
             '<a href="https://acme.dev">Acme</a>.</article>')
     assert extract_company_url(html, "https://techcrunch.com/x/", "Acme raises $5M from Shiplog Capital") == "https://acme.dev"
+    # Only the investor is linked: nothing, rather than the investor's site.
+    investor_only = '<article><a href="https://shiplogcapital.com">Shiplog Capital</a> led it.</article>'
+    assert extract_company_url(investor_only, "https://techcrunch.com/x/", "Acme raises $5M from Shiplog Capital") is None
     # No raise verb, so who raised isn't clear: the first link the headline names.
     title = "Shiplog Capital leads $5 Mn Series A round in dessert brand Acme"
     assert extract_company_url(html, "https://entrackr.com/x/", title) == "https://shiplogcapital.com"
@@ -128,6 +131,8 @@ def test_malformed_links_are_skipped():
     ("https://news.example/stories/acme/printed", True),  # $ anchors the end
     ("https://news.example/wp-admin/admin-ajax.php", True),  # longer Allow wins over Disallow: /wp-admin/
     ("https://news.example/wp-admin/edit.php", False),
+    ("https://news.example/caf%c3%a9/acme", False),  # Disallow: /café/ (percent-encoding normalised)
+    ("https://news.example/amp;v=1/acme", False),  # Disallow: /amp;v=1 (path parameters kept)
 ])
 def test_robots_rules_follow_rfc_9309(url, allowed):
     text = """
@@ -138,6 +143,8 @@ Allow: /*?*utm_*
 Disallow: /stories/*/print$
 Disallow: /wp-admin/
 Allow: /wp-admin/admin-ajax.php
+Disallow: /café/
+Disallow: /amp;v=1
 
 User-agent: OtherBot
 Disallow: /
@@ -161,6 +168,10 @@ def test_robot_checker_follows_robots_txt():
             raise httpx.ConnectError("down")
         if request.url.host == "none.example" and request.url.path == "/robots.txt":
             return httpx.Response(404)
+        if request.url.host == "moved.example" and request.url.path == "/robots.txt":
+            return httpx.Response(301, headers={"location": "https://moved.example/new-robots.txt"})
+        if request.url.path == "/new-robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
         if request.url.path == "/robots.txt":
             return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
         return httpx.Response(200, text="ok")
@@ -173,6 +184,9 @@ def test_robot_checker_follows_robots_txt():
     assert not checker.is_allowed("https://down.example/buzz/acme-raises")  # unreachable: same
     assert checker.is_allowed("https://none.example/buzz/acme-raises")  # no robots.txt: allowed
     assert not checker.is_allowed("http://[news.example/buzz/")  # malformed: never fetched
+    assert not checker.is_allowed("https://news.example:99999/buzz/")  # invalid port: never fetched
+    assert not checker.is_allowed("https://moved.example/private/x")  # a redirected robots.txt is followed
+    assert checker.is_allowed("https://moved.example/buzz/x")
 
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
