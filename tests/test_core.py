@@ -331,6 +331,86 @@ def test_no_hunter_key_means_no_hunter_call():
     assert _finder().finders == []
 
 
+ALL_KEYS = dict(hunter_api_key="h", prospeo_api_key="p", tomba_api_key="t", tomba_secret_key="ts",
+                snov_api_user_id="s", snov_api_user_secret="ss", findymail_api_key="f")
+
+
+def _services(routes, monkeypatch, **keys):
+    """A finder whose services answer from `routes`: host -> function(request) -> httpx.Response."""
+    import httpx
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: False)
+    monkeypatch.setattr(email_finder, "SNOV_WAIT", 0)
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.host + request.url.path)
+        for prefix, fn in routes.items():
+            if (request.url.host + request.url.path).startswith(prefix):
+                return fn(request)
+        return httpx.Response(500)
+    f = EmailFinder(Settings(apollo_api_key="", **(keys or ALL_KEYS)), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return f, seen
+
+
+def _r(code=200, **body):
+    import httpx
+    return lambda request: httpx.Response(code, json=body)
+
+
+def test_services_are_tried_in_order_until_one_verifies(monkeypatch: pytest.MonkeyPatch):
+    f, seen = _services({
+        "api.hunter.io": _r(data={"email": None}),
+        "api.prospeo.io": _r(400, error=True, error_code="NO_MATCH"),
+        "api.tomba.io": _r(data={"email": "ada@shiplog.dev", "verification": {"status": "accept_all"}}),
+        "api.snov.io/v1/oauth": _r(access_token="tok"),
+        "api.snov.io/v2/emails-by-domain-by-name/start": _r(202, data={"task_hash": "abc"}),  # as the live API does
+        "api.snov.io/v2/emails-by-domain-by-name/result": _r(status="completed", data=[
+            {"result": [{"email": "ADA@shiplog.dev", "smtp_status": "valid"}]}]),
+    }, monkeypatch)
+    assert f.finders == ["hunter", "prospeo", "tomba", "snov", "findymail"]
+    r = f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", [])
+    assert (r.email, r.source, r.confidence) == ("ada@shiplog.dev", "snov", "verified")
+    assert not any("findymail" in s for s in seen)  # stopped at the first verified answer
+
+
+def test_each_service_trusts_only_its_verified_answer(monkeypatch: pytest.MonkeyPatch):
+    one = lambda name, **k: {**{key: "" for key in ALL_KEYS}, **k}
+    cases = [
+        (one("prospeo", prospeo_api_key="p"), {"api.prospeo.io": _r(person={"email": {"email": "ada@shiplog.dev", "status": "VERIFIED"}})}, "prospeo"),
+        (one("prospeo", prospeo_api_key="p"), {"api.prospeo.io": _r(person={"email": {"email": "ada@shiplog.dev", "status": "UNVERIFIED"}})}, None),
+        (one("tomba", tomba_api_key="t", tomba_secret_key="s"), {"api.tomba.io": _r(data={"email": "ada@shiplog.dev", "verification": {"status": "valid"}})}, "tomba"),
+        (one("tomba", tomba_api_key="t"), {}, "no-key"),  # a key without its secret is not enough
+        (one("f", findymail_api_key="f"), {"app.findymail.com": _r(contact={"email": "ada@shiplog.dev"})}, "findymail"),
+        (one("f", findymail_api_key="f"), {"app.findymail.com": _r(contact={"email": "support@shiplog.dev"})}, None),
+    ]
+    for keys, routes, want in cases:
+        f, _ = _services(routes, monkeypatch, **keys)
+        if want == "no-key":
+            assert f.finders == []
+            continue
+        r = f.find("shiplog.dev", "S", "Ada", "Lovelace", [])
+        assert (r.source if r else None) == want, (keys, want)
+    f, _ = _services({"app.findymail.com": _r(contact={"email": "ada@shiplog.dev"})}, monkeypatch,
+                     **one("f", findymail_api_key="f"))
+    assert f.find("shiplog.dev", "S", "Ada", "L", []).confidence == "found"  # no verification field to rely on
+
+
+@pytest.mark.parametrize("routes, name", [
+    ({"api.prospeo.io": _r(400, error=True, error_code="INSUFFICIENT_CREDITS")}, "prospeo"),
+    ({"api.prospeo.io": _r(400, error=True, error_code="INVALID_API_KEY")}, "prospeo"),
+    ({"api.tomba.io": _r(429)}, "tomba"),
+    ({"api.snov.io/v1/oauth": _r(401)}, "snov"),
+    ({"api.snov.io/v1/oauth": _r(access_token="tok"), "api.snov.io/v2/emails-by-domain-by-name/start": _r(data={"task_hash": "x"}),
+      "api.snov.io/v2/emails-by-domain-by-name/result": _r(status="not_enough_credits")}, "snov"),
+    ({"app.findymail.com": _r(402, error="Not enough credits")}, "findymail"),
+    ({"app.findymail.com": _r(423, error="Subscription is paused")}, "findymail"),
+])
+def test_a_service_out_of_credits_is_skipped_and_the_next_one_tried(monkeypatch: pytest.MonkeyPatch, routes, name):
+    f, _ = _services({"api.hunter.io": _r(data={"email": None}), **routes}, monkeypatch)
+    f.find("shiplog.dev", "S", "Ada", "Lovelace", [])
+    assert name not in f.finders and "hunter" in f.finders  # only the one that refused is dropped
+
+
 # ---- scraper / sourcing parsing ---------------------------------------
 def test_short_email_always_includes_the_resume():
     with_cv = dataclasses.replace(PROFILE, resume="https://drive.example/cv.pdf")

@@ -13,6 +13,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   paragraph, and every `keywords` topic still needs a `projects` entry.
 
 ### Added
+- Email-finder services, tried in order: Hunter, Prospeo, Tomba, Snov, Findymail (each optional, by key:
+  `HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY` + `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID` +
+  `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`). Only a verified address counts (Findymail shows no verification,
+  so its results are labelled `found`). Hunter was first; its notes follow.
 - Hunter as an email-finder service (`HUNTER_API_KEY`, optional). It runs after the founder's own address on the
   site and before the site-format guess, and only an address Hunter verified (`valid`) is used. A 401, 403 or 429
   (bad key, rate limit, credits used up) turns it off for the rest of the run. `EmailFinder.finders` is the

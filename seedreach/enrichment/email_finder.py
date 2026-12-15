@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from typing import Literal, Optional
@@ -28,6 +29,13 @@ log = logging.getLogger(__name__)
 
 APOLLO_URL = "https://api.apollo.io/v1/people/match"
 HUNTER_URL = "https://api.hunter.io/v2/email-finder"
+PROSPEO_URL = "https://api.prospeo.io/enrich-person"
+TOMBA_URL = "https://api.tomba.io/v1/email-finder"
+SNOV_TOKEN_URL = "https://api.snov.io/v1/oauth/access_token"
+SNOV_START_URL = "https://api.snov.io/v2/emails-by-domain-by-name/start"
+SNOV_RESULT_URL = "https://api.snov.io/v2/emails-by-domain-by-name/result"
+FINDYMAIL_URL = "https://app.findymail.com/api/search/name"
+SNOV_POLLS, SNOV_WAIT = 10, 3.0  # Snov searches in the background (6 s to 20+ s live): up to 30 s, then move on
 
 # Inboxes nobody reads as a person (or that would be rude to cold-email).
 _BAD_LOCALPARTS = {
@@ -62,7 +70,7 @@ def _at_domain(address: str, domain: str) -> bool:
     host = address.rsplit("@", 1)[1].lower()
     return host == domain or host.endswith("." + domain)
 
-Source = Literal["apollo", "hunter", "mailto", "heuristic"]
+Source = Literal["apollo", "hunter", "prospeo", "tomba", "snov", "findymail", "mailto", "heuristic"]
 GUESS = "guess"
 
 
@@ -98,7 +106,14 @@ class EmailFinder:
         self.apollo_enabled = bool(settings.apollo_api_key)  # off for the run once Apollo refuses the key
         # Finder services, tried in this order; each is dropped for the rest of the run once it refuses the key
         # or says its credits are used up (free tiers refill monthly, so the next run tries it again).
-        self.finders = [name for name, key in (("hunter", settings.hunter_api_key),) if key]
+        self.finders = [name for name, key in (
+            ("hunter", settings.hunter_api_key),
+            ("prospeo", settings.prospeo_api_key),
+            ("tomba", settings.tomba_api_key and settings.tomba_secret_key),
+            ("snov", settings.snov_api_user_id and settings.snov_api_user_secret),
+            ("findymail", settings.findymail_api_key),
+        ) if key]
+        self._snov_token = ""
 
     # ---- providers -----------------------------------------------------
     def _apollo(self, domain: str, company: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
@@ -140,9 +155,7 @@ class EmailFinder:
             log.warning("Hunter lookup failed: %s", exc)
             return None
         if resp.status_code in (401, 403, 429):  # bad key, rate limit, or this month's credits are used up
-            self.finders.remove("hunter")
-            log.warning("Hunter lookups are off for this run (HTTP %s): %s", resp.status_code, resp.text[:160])
-            return None
+            return self._off("hunter", resp)
         if resp.status_code != 200:  # 400 invalid_domain, 451 claimed_email (asked not to be found), 5xx
             log.debug("Hunter lookup for %s: HTTP %s", domain, resp.status_code)
             return None
@@ -150,11 +163,124 @@ class EmailFinder:
             data = resp.json().get("data") or {}
         except ValueError:
             return None
-        email = (data.get("email") or "").lower()
         status = (data.get("verification") or {}).get("status")
-        if status != "valid" or not _at_domain(email, domain) or is_role_inbox(email.split("@")[0]):
+        return self._trusted("hunter", data.get("email"), domain, status == "valid")
+
+    # ---- shared by the services ----------------------------------------
+    def _off(self, name: str, resp: httpx.Response) -> None:
+        """Drop a service for the rest of the run: bad key, rate limit, or this month's credits used up."""
+        if name in self.finders:
+            self.finders.remove(name)
+        log.warning("%s lookups are off for this run (HTTP %s): %s", name.capitalize(), resp.status_code,
+                    resp.text[:160])
+        return None
+
+    @staticmethod
+    def _trusted(name: str, email: Optional[str], domain: str, verified: bool,
+                 confidence: str = "verified") -> Optional[EmailResult]:
+        """The address, only if the service verified it, it is at the company's domain and not a role inbox."""
+        email = (email or "").strip().lower()
+        if not verified or not _at_domain(email, domain) or is_role_inbox(email.split("@")[0]):
             return None
-        return EmailResult(email, "hunter", "verified")
+        return EmailResult(email, name, confidence)  # type: ignore[arg-type]
+
+    def _prospeo(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """Prospeo's enrich-person, asking for verified emails only. NO_MATCH costs nothing."""
+        person = {"first_name": first, "last_name": last, "company_website": domain} if last else \
+            {"full_name": first, "company_website": domain}
+        try:
+            resp = self.client.post(PROSPEO_URL, json={"only_verified_email": True, "data": person},
+                                    headers={"X-KEY": self.settings.prospeo_api_key})
+            body = resp.json() if resp.content else {}
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Prospeo lookup failed: %s", exc)
+            return None
+        code = body.get("error_code") if isinstance(body, dict) else None
+        if resp.status_code == 429 or code in ("INVALID_API_KEY", "INSUFFICIENT_CREDITS") or resp.status_code in (401, 402, 403):
+            return self._off("prospeo", resp)
+        if resp.status_code != 200 or not isinstance(body, dict):
+            return None
+        email = ((body.get("person") or {}).get("email") or {})
+        return self._trusted("prospeo", email.get("email"), domain, str(email.get("status")).upper() == "VERIFIED")
+
+    def _tomba(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """Tomba's Email Finder. Not found is a 200 with no email, and costs nothing."""
+        params = {"domain": domain, "first_name": first, "last_name": last} if last else \
+            {"domain": domain, "full_name": first}
+        try:
+            resp = self.client.get(TOMBA_URL, params=params, headers={
+                "X-Tomba-Key": self.settings.tomba_api_key, "X-Tomba-Secret": self.settings.tomba_secret_key})
+        except httpx.HTTPError as exc:
+            log.warning("Tomba lookup failed: %s", exc)
+            return None
+        if resp.status_code in (401, 402, 403, 429):
+            return self._off("tomba", resp)
+        if resp.status_code != 200:
+            return None
+        try:
+            data = resp.json().get("data") or {}
+        except ValueError:
+            return None
+        status = (data.get("verification") or {}).get("status")
+        return self._trusted("tomba", data.get("email"), domain, status == "valid")
+
+    def _snov(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """Snov's name + domain search: start it, then ask for the result a few times. Only "valid" counts."""
+        if not last:  # Snov's search takes a first and a last name
+            return None
+        try:
+            if not self._snov_token:
+                tok = self.client.post(SNOV_TOKEN_URL, data={
+                    "grant_type": "client_credentials", "client_id": self.settings.snov_api_user_id,
+                    "client_secret": self.settings.snov_api_user_secret})
+                if tok.status_code != 200 or not tok.json().get("access_token"):
+                    return self._off("snov", tok)
+                self._snov_token = tok.json()["access_token"]
+            auth = {"Authorization": f"Bearer {self._snov_token}"}
+            start = self.client.post(SNOV_START_URL, headers=auth,
+                                     json={"rows": [{"first_name": first, "last_name": last, "domain": domain}]})
+            if start.status_code in (401, 402, 403, 429):
+                return self._off("snov", start)
+            task = ((start.json() or {}).get("data") or {}).get("task_hash")
+            if start.status_code not in (200, 202) or not task:  # Snov answers 202 Accepted: the search runs on
+                return None
+            for _ in range(SNOV_POLLS):
+                time.sleep(SNOV_WAIT)
+                res = self.client.get(SNOV_RESULT_URL, headers=auth, params={"task_hash": task})
+                body = res.json() if res.content else {}
+                if res.status_code in (401, 402, 403, 429) or body.get("status") == "not_enough_credits":
+                    return self._off("snov", res)
+                if body.get("status") != "in_progress":
+                    break
+            else:
+                return None
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Snov lookup failed: %s", exc)
+            return None
+        for row in body.get("data") or []:
+            for hit in row.get("result") or []:
+                if found := self._trusted("snov", hit.get("email"), domain, hit.get("smtp_status") == "valid"):
+                    return found
+        return None
+
+    def _findymail(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
+        """Findymail's find-from-name. Its docs show no verification field, so a hit is labelled "found"."""
+        try:
+            resp = self.client.post(FINDYMAIL_URL, json={"name": f"{first} {last or ''}".strip(), "domain": domain},
+                                    headers={"Authorization": f"Bearer {self.settings.findymail_api_key}",
+                                             "Accept": "application/json"})
+        except httpx.HTTPError as exc:
+            log.warning("Findymail lookup failed: %s", exc)
+            return None
+        if resp.status_code in (401, 402, 403, 423, 429):  # 402 no credits, 423 subscription paused
+            return self._off("findymail", resp)
+        if resp.status_code != 200:
+            return None
+        try:
+            contact = resp.json().get("contact") or {}
+        except ValueError:
+            return None
+        return self._trusted("findymail", contact.get("email"), domain, True, "found")
 
     def _services(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
         """The first finder service, in order, that returns an address it verified."""
