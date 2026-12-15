@@ -5,12 +5,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
-### Changed
+## [0.10.0] - 2026-12-15
 
-- `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
-  first sentence of `experience` in a short email and leaves the projects paragraph out of a long one.
-  `Profile.projects` defaults to `{}` and `projects_for()` can now return `[]`. Entries that exist still need a
-  paragraph, and every `keywords` topic still needs a `projects` entry.
+More ways to reach a founder and more startups to find: email-finder services, optional crawlers, funding news,
+a subject line per company, and seedreach as an installable package.
 
 ### Added
 - Funding news as a lead source (`--source funding`, also in `all`), first written by `amit-dev01` (#102, closes
@@ -61,6 +59,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 - An installed package reads `.env`, `profile.json` and the database from the current folder, or from
   `SEEDREACH_HOME` when set. A clone keeps using its own folder.
 - Contributors with open branches: change `from src.` imports to `from seedreach.`.
+- `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
+  first sentence of `experience` in a short email and leaves the projects paragraph out of a long one.
+  `Profile.projects` defaults to `{}` and `projects_for()` can now return `[]`. Entries that exist still need a
+  paragraph, and every `keywords` topic still needs a `projects` entry.
 
 ## [0.9.0] - 2026-11-20
 
@@ -362,7 +364,9 @@ First public release.
 - `HEADLESS` mode and a GitHub Actions template for scheduled runs from a private repo.
 - Contributing guide, security policy, issue templates and CI on Python 3.10 and 3.13.
 
-[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Poushali-02/seedreach/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Poushali-02/seedreach/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Poushali-02/seedreach/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Poushali-02/seedreach/compare/v0.5.2...v0.6.0
