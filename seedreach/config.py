@@ -116,7 +116,8 @@ class Settings(BaseSettings):
     yc_regions: str = ""
     # Rank leads from every source by region, comma-separated, most wanted first (e.g. "India,Remote"):
     # companies listing the first come first, then the second, then the rest. Nothing is dropped. Only
-    # YC lists regions; HN's roles count as "Remote"; Launch HN and Product Hunt leads count as "the rest".
+    # YC lists regions; HN's roles count as "Remote"; Inc42 and Entrackr funding news count as "India";
+    # Launch HN, Product Hunt and TechCrunch leads count as "the rest".
     prefer_regions: str = ""
     log_level: str = "INFO"
     headless: bool = False  # set on servers/CI: never open a browser for Gmail sign-in
