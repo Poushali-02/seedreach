@@ -22,7 +22,7 @@ on:
       source:
         description: "Where to find startups"
         type: choice
-        options: [all, yc, launchhn, hn, producthunt]
+        options: [all, yc, launchhn, hn, producthunt, funding]
         default: all
       dry_run:
         description: "Print drafts only; save nothing"

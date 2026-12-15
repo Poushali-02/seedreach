@@ -13,6 +13,14 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   paragraph, and every `keywords` topic still needs a `projects` entry.
 
 ### Added
+- Funding news as a lead source (`--source funding`, also in `all`), first written by `amit-dev01` (#102, closes
+  #14): startups that just raised, from the TechCrunch startups, Inc42 and Entrackr RSS feeds. Only headlines
+  announcing a raise are read, `robots.txt` is respected, and the company's site is the first link inside the
+  article text that the headline names. Inc42 and Entrackr leads count as `India` for `PREFER_REGIONS`. Also
+  importable: `funding_leads()`, `extract_company_url()` and `is_funding_title()` in
+  `seedreach.sourcing.funding_news`.
+- Investors' sites (`INVESTOR_HOSTS` in `seedreach.utils`), app-store pages, Facebook, Instagram, WhatsApp, Google
+  News and Entrackr are no longer taken for a company's own site; `non_company_kind()` can now return `"investor"`.
 - Email-finder services, tried in order: Hunter, Prospeo, Tomba, Snov, Findymail (each optional, by key:
   `HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY` + `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID` +
   `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`). Only a verified address counts (Findymail shows no verification,

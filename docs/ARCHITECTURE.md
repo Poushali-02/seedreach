@@ -12,7 +12,7 @@ python main.py run --limit 5
  queued targets (add-target) ──┐
                                ├─▶ lead ─▶ scrape site ─▶ LLM reads it ─▶ find founder email ─▶ write draft ─▶ Gmail draft
  sources take turns ───────────┘          (scraper)      (extractor)      (email_finder)        (generator)    (gmail_client)
- yc · launchhn · hn · producthunt                                                                                    │
+ yc · launchhn · hn · producthunt · funding                                                                          │
                                                                                                                      ▼
                                                                                                      SQLite: drafted / skipped
 ```
@@ -170,7 +170,9 @@ short, complete examples.
      companies it hasn't handled.
    - **Never raise** on network or parsing problems: log a warning and stop.
    - **Only yield company websites**, never job boards, GitHub, social networks or news articles.
-     `_is_company_host` in `seedreach/sourcing/hacker_news.py` filters common non-company hosts.
+     `is_company_host` in `seedreach/utils.py` filters common non-company hosts (job boards, news,
+     investors, socials, app stores). `seedreach/sourcing/funding_news.py` shows how to find a company's
+     link inside a news article.
    - Use official APIs or feeds. Don't scrape sites whose terms forbid it (LinkedIn, Wellfound, X).
 2. **Register it** in `build_providers` in `seedreach/pipeline.py`, and add its name to the `--source`
    help text in `main.py`.

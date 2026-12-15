@@ -28,7 +28,7 @@ in `profile.json`, and every draft picks the project of yours that best matches 
 call is ever added. Every message waits in your Drafts until you read it and press Send.
 
 ```
-sources (HN / Product Hunt / manual) -> scraper -> LLM extractor -> email finder
+sources (YC / HN / Product Hunt / funding news / manual) -> scraper -> LLM extractor -> email finder
         -> email generator -> Gmail draft -> SQLite (dedupe + status)
 ```
 
@@ -147,7 +147,7 @@ python main.py run --limit 10 --dry-run
 
 # Real run: saves drafts to Gmail and records each company so it is never drafted twice
 python main.py run --limit 5
-python main.py run --limit 5 --source yc          # all | yc | launchhn | hn | producthunt
+python main.py run --limit 5 --source yc          # all | yc | launchhn | hn | producthunt | funding
 python main.py run --limit 5 --digest digest.md   # also write a short summary: roles to apply for, founders to reach
 
 # Queue your own list; the next `run` processes these before sourced leads
@@ -293,7 +293,8 @@ notes across monorepo packages. Would love to connect.
 - **Ranking by region** (`PREFER_REGIONS`, off by default): list regions most wanted first, for example
   `PREFER_REGIONS=India,Remote`. Companies listing the first come first, then the second, then the rest;
   nothing is dropped (use `YC_REGIONS` to drop). Only YC lists regions, using the names above; Hacker News
-  roles are remote-only, so they count as `Remote`; Launch HN and Product Hunt leads count as the rest.
+  roles are remote-only, so they count as `Remote`; funding news from Inc42 and Entrackr counts as `India`;
+  Launch HN, Product Hunt and TechCrunch leads count as the rest.
   A YC company listing both `India` and `Remote` ranks as `India`.
 - **Hacker News** (`hn`): finds the latest two "Ask HN: Who is hiring?" threads, then searches their comments for
   remote roles mentioning backend, Python, AI/ML, intern, forward-deployed or systems. Links to job boards
@@ -301,6 +302,12 @@ notes across monorepo packages. Would love to connect.
   searching its own comments returns nothing; the job posts are replies by other users.)
 - **Product Hunt**: reads the public feed and follows each post's outbound link. Best effort: Product Hunt
   sometimes blocks scrapers, in which case this source yields nothing.
+- **Funding news** (`funding`, first written by `amit-dev01`): startups that just raised, from the RSS feeds of
+  TechCrunch (startups), Inc42 and Entrackr. Only items whose headline announces a raise (raises, funding, seed,
+  Series A and the like) are read, and only where the site's `robots.txt` allows it. The company's site is the
+  first link **inside the article text** whose name or domain the headline mentions, so the site's menus,
+  newsletters and events, the investors and quoted sources are not taken for it; news sites, social networks,
+  app stores and well-known investors never count. An article with no such link is dropped, not guessed.
 - **Extraction**: the LLM must return JSON matching a Pydantic schema (company, summary, domain, founder
   name, one-sentence technical hook). A company worth writing to then gets its own subject line from a
   separate small prompt. Invalid output is retried once, and busy errors are retried with
@@ -428,6 +435,10 @@ Known gaps, each the subject of a follow-up:
   companies instead, so it was left as is.
 - **Domains**: reading more pages made the domain slightly less accurate and less stable; consumer and
   health companies are sometimes filed as B2B SaaS or AI Agents.
+- **Funding news from India**: Inc42 and Entrackr articles rarely link the company's own site, so these
+  feeds give few leads (in December 2026, one of 31 funding articles did), while TechCrunch's nearly always
+  do. That one was an interview with an investment banker whose headline mentioned "funding": the filter let
+  it through and it yielded the bank's site, which the software check then skipped.
 
 To run the evals on your own set of startups, see [evals/README.md](evals/README.md). The dataset itself
 isn't in the repo, because it holds real founder names.

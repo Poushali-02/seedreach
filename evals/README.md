@@ -16,7 +16,7 @@ https://useshiplog.com,hacker_news,normal,Shiplog
 ```
 
 - `url`: the page seedreach scraped (the same URL a run would use, even if it's a careers page).
-- `source`: where the lead came from (`hacker_news`, `yc`, `launchhn`, `producthunt`).
+- `source`: where the lead came from (`hacker_news`, `yc`, `launchhn`, `producthunt`, `funding`).
 - `case`: why it's in the set, e.g. `normal`, `no-founder`, `wrong-website`.
 - `name_hint`: the company name the source gave, as a run would pass it. Can be blank.
 
