@@ -167,6 +167,35 @@ def test_profile_validation(tmp_path: Path):
         load_profile(bad)
 
 
+def test_projects_are_optional(tmp_path: Path):
+    good = json.loads((EXAMPLE_PROFILE).read_text(encoding="utf-8"))
+    path = tmp_path / "p.json"
+    no_projects = {k: v for k, v in good.items() if k not in ("projects", "keywords")}
+    path.write_text(json.dumps(no_projects), encoding="utf-8")
+    bare = load_profile(path)
+    assert bare.projects == {} and bare.projects_for("DevTools", "anything") == []
+    path.write_text(json.dumps({**no_projects, "projects": {"Fintech": ["I built a ledger."]}}), encoding="utf-8")
+    assert load_profile(path).projects_for("DevTools") == []  # no "Other": nothing, not a KeyError
+    path.write_text(json.dumps({**no_projects, "projects": ["Other"]}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="must be an object"):
+        load_profile(path)
+    path.write_text(json.dumps({**no_projects, "keywords": {"Sports": ["cricket"]}}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="keywords"):
+        load_profile(path)
+
+
+def test_without_projects_emails_quote_experience():
+    bare = dataclasses.replace(PROFILE, projects={}, keywords={},
+                               experience="I interned at Acme, where I cut API latency by 40%. Then more.")
+    short = generate_email(_company("DevTools"), bare).body
+    assert "I cut API latency by 40%." in short and "Then more." not in short
+    assert short.count("\n\n") == 5  # still 6 sections
+    long_bare = dataclasses.replace(bare, email_style="long")
+    long_body = generate_email(_company("DevTools"), long_bare).body
+    assert "\n\n\n" not in long_body and "ExampleCRM" not in long_body
+    assert long_body.count("\n\n") == generate_email(_company("DevTools"), LONG).body.count("\n\n") - 1
+
+
 # ---- email finder -----------------------------------------------------
 def _finder() -> EmailFinder:
     return EmailFinder(Settings(apollo_api_key=""))

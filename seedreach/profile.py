@@ -10,7 +10,7 @@ from typing import Any
 
 from seedreach.config import find_root
 
-_REQUIRED = ("name", "intro", "role_pitch", "experience", "stack", "projects")
+_REQUIRED = ("name", "intro", "role_pitch", "experience", "stack")
 
 
 class ProfileError(Exception):
@@ -24,7 +24,8 @@ class Profile:
     role_pitch: str  # completes "I'd love to join <Company> as ..."
     experience: str  # one or two sentences on your most relevant experience
     stack: str
-    projects: dict[str, list[str]]  # core_domain -> paragraphs; "Other" is the required fallback
+    # core_domain -> paragraphs; "Other" is the fallback. Optional: without a project, emails quote `experience`.
+    projects: dict[str, list[str]] = field(default_factory=dict)
     portfolio: str = ""
     github: str = ""
     linkedin: str = ""
@@ -51,8 +52,9 @@ class Profile:
         return ""
 
     def projects_for(self, core_domain: str, text: str = "") -> list[str]:
-        """Paragraphs for a company: a `keywords` topic found in `text` wins over the model's domain."""
-        return self.projects.get(self.topic_for(text) or core_domain) or self.projects["Other"]
+        """Paragraphs for a company: a `keywords` topic found in `text` wins over the model's domain, then "Other".
+        Empty when none of those exists (projects are optional)."""
+        return self.projects.get(self.topic_for(text) or core_domain) or self.projects.get("Other") or []
 
 
 def load_profile(path: Path | None = None) -> Profile:
@@ -76,12 +78,12 @@ def load_profile(path: Path | None = None) -> Profile:
 
     if data.get("email_style", "short") not in ("short", "long"):
         raise ProfileError(f'"email_style" in {path.name} must be "short" or "long".')
-    projects = data["projects"]
-    if not isinstance(projects, dict) or "Other" not in projects:
-        raise ProfileError('"projects" must be an object that includes an "Other" fallback entry.')
+    projects = data.get("projects") or {}
+    if not isinstance(projects, dict):
+        raise ProfileError('"projects" must be an object: topic -> paragraphs (an "Other" entry is the fallback).')
     data["projects"] = {k: [v] if isinstance(v, str) else list(v) for k, v in projects.items()}
     empty = [k for k, v in data["projects"].items() if not any(str(p).strip() for p in v)]
-    if empty:  # every draft quotes a project paragraph, so an empty entry would fail every draft
+    if empty:  # a topic with nothing in it would quote nothing: leave the topic out instead
         raise ProfileError(f'"projects" entries need at least one paragraph; empty: {", ".join(empty)}.')
     keywords = data.get("keywords", {})
     if not isinstance(keywords, dict) or set(keywords) - set(data["projects"]):
