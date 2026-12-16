@@ -52,6 +52,7 @@ _NOT_TOKENS = {"embed", "jobs", "api", "v0", "v1"}
 
 # Whole words only, so "Internal Tools" and "International" don't count.
 _INTERN = re.compile(r"\b(intern(ship)?s?|new[ -]grad(uate)?s?|co-?op)\b", re.I)
+_INTERN_ONLY = re.compile(r"\b(intern(ship)?s?|co-?op)\b", re.I)
 # Only engineering/AI/data roles get named in a draft: a "Finance Intern" opening isn't one to mention.
 _ENGINEERING = re.compile(
     r"\b(software|engineer(ing)?|developer|backend|back-end|full[ -]?stack|platform|infrastructure|"
@@ -78,6 +79,7 @@ class Role:
     url: str
     board: str  # Board.label
     posted: Optional[date] = None  # when the opening was first posted; None if the board doesn't say
+    internship: bool = True  # False for full-time new-grad roles matched by _INTERN without intern/co-op flags
 
 
 def _today() -> date:
@@ -158,6 +160,10 @@ def _is_internship(title: str, *flags: object) -> bool:
     return bool(_INTERN.search(title)) or any(str(f).strip().lower() in {"intern", "internship"} for f in flags)
 
 
+def _has_intern_only(title: str, *flags: object) -> bool:
+    return bool(_INTERN_ONLY.search(title)) or any(str(f).strip().lower() in {"intern", "internship"} for f in flags)
+
+
 def _roles_from(board: Board, data: object) -> list[Role]:
     roles: list[Role] = []
     if board.ats == "lever":
@@ -170,7 +176,7 @@ def _roles_from(board: Board, data: object) -> list[Role]:
             commitment = categories.get("commitment") if isinstance(categories, dict) else ""
             if title and _is_internship(title, commitment):
                 roles.append(Role(title, str(row.get("hostedUrl") or ""), board.label,
-                                  _posted(row.get("createdAt"))))
+                                  _posted(row.get("createdAt")), _has_intern_only(title, commitment)))
         return roles
     rows = data.get("jobs") if isinstance(data, dict) else None
     for row in rows if isinstance(rows, list) else []:
@@ -184,7 +190,7 @@ def _roles_from(board: Board, data: object) -> list[Role]:
         else:
             url, flags, posted = row.get("absolute_url"), (), row.get("first_published")
         if title and _is_internship(title, *flags):
-            roles.append(Role(title, str(url or ""), board.label, _posted(posted)))
+            roles.append(Role(title, str(url or ""), board.label, _posted(posted), _has_intern_only(title, *flags)))
     return roles
 
 

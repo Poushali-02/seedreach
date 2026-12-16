@@ -87,6 +87,7 @@ class Finding:
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
     linkedin: Optional[LinkedInText] = None
     subject: Optional[str] = None  # this company's own subject line; None: the email uses profile.subject
+    role_is_internship: Optional[bool] = None
 
     def to_dict(self) -> dict[str, object]:
         """Plain JSON-ready data, for callers outside Python's type system (an MCP tool result, say)."""
@@ -97,7 +98,7 @@ class Finding:
             "hook": self.company.personalized_hook, "subject_line": self.subject,
             "founder": self.founder,
             "email": self.email.email, "email_source": self.email.source, "email_confidence": self.email.confidence,
-            "role": self.role, "apply_url": self.apply_url,
+            "role": self.role, "role_is_internship": self.role_is_internship, "apply_url": self.apply_url,
             "role_posted": self.role_posted.isoformat() if self.role_posted else None, "size": self.size,
             "linkedin_note": self.linkedin.note if self.linkedin else None,
             "linkedin_message": self.linkedin.message if self.linkedin else None,
@@ -338,21 +339,21 @@ class Pipeline:
 
         # an open internship matters most when there's no good address to write to, so read the job
         # board before the email checks: skipped companies keep their apply link too
-        role = apply_url = role_posted = None
+        role = apply_url = role_posted = role_is_internship = None
         if page.job_boards and self.settings.check_job_boards:
             with trace.timed("jobs"):
                 boards = self.boards.check(page.job_boards)
             max_age = self.settings.max_role_age_days
             best = boards.best_role(max_age)
             if best:
-                role, apply_url, role_posted = best.title, best.url or None, best.posted
+                role, apply_url, role_posted, role_is_internship = best.title, best.url or None, best.posted, best.internship
             engineering = boards.engineering_roles()
             stale = len(engineering) - len(boards.recent(engineering, max_age))
             if stale:
                 self._record("INFO", domain, f"{stale} internship(s) posted over {max_age} days ago not named")
             if boards.problems:
                 self._record("INFO", domain, f"job boards not read: {', '.join(boards.problems)}")
-        draft_role = matching_role(role, self.profile, internship_only=True)
+        draft_role = matching_role(role, self.profile, internship_only=role_is_internship)
         linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role)
                     if self.settings.linkedin_note_max > 0 else None)
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
@@ -390,7 +391,7 @@ class Pipeline:
         trace.output_tokens = (trace.output_tokens or 0) + usage.output_tokens
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
                        role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
-                       subject=subject)
+                       subject=subject, role_is_internship=role_is_internship)
 
     def draft(self, found: Finding, trace: Optional[Trace] = None) -> Result:
         """Write the email for a Finding and save it as a Gmail draft (only prints it on a dry run)."""
@@ -407,7 +408,7 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
                                       company_name=found.company.company_name, founder_name=found.founder), **about)
-        draft_role = matching_role(found.role, self.profile, internship_only=True)
+        draft_role = matching_role(found.role, self.profile, internship_only=found.role_is_internship)
         draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",

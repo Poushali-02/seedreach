@@ -177,6 +177,19 @@ def test_short_email_is_short_with_one_project_and_one_ask():
     assert generate_email(_company("DevTools"), transition).subject == "Joining Shiplog"
     assert matching_role("Backend Engineer", transition, internship_only=True) is None
     assert matching_role("Backend Engineer", PROFILE, internship_only=True) == "Backend Engineer"
+    assert matching_role("New Grad Software Engineer", transition, internship_only=False) == "New Grad Software Engineer"
+
+    # Markdown characters inside role_pitch must fall back to DEFAULT_ASK cleanly instead of crashing _assert_plain_text.
+    csharp = dataclasses.replace(engineer, role_pitch="a C# engineer")
+    csharp_draft = generate_email(_company("DevTools"), csharp)
+    assert DEFAULT_ASK.replace("{company}", "Shiplog") in csharp_draft.body
+
+    from seedreach.enrichment.job_boards import Board, _roles_from
+    lever_intern = _roles_from(Board("lever", "acme"), [{"text": "Backend Engineer", "hostedUrl": "u",
+                                                         "categories": {"commitment": "Intern"}}])
+    ashby_grad = _roles_from(Board("ashby", "acme"), {"jobs": [{"title": "New Grad Software Engineer",
+                                                                 "jobUrl": "u", "employmentType": "FullTime"}]})
+    assert lever_intern[0].internship is True and ashby_grad[0].internship is False
 
 
 def test_profile_validation(tmp_path: Path):

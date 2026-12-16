@@ -30,11 +30,12 @@ def wants_internship(profile: Profile) -> bool:
     return bool(_INTERN_RE.search(profile.role_pitch or ""))
 
 
-def matching_role(role: Optional[str], profile: Profile, *, internship_only: bool = False) -> Optional[str]:
+def matching_role(role: Optional[str], profile: Profile, *, internship_only: Optional[bool] = None) -> Optional[str]:
     """Keep a job-board role unless it's an internship opening and the candidate isn't asking for an internship."""
     if not role:
         return None
-    if (internship_only or _INTERN_RE.search(role)) and not wants_internship(profile):
+    is_intern = internship_only if internship_only is not None else bool(_INTERN_RE.search(role))
+    if is_intern and not wants_internship(profile):
         return None
     return role
 
@@ -45,7 +46,7 @@ def _ask(profile: Profile, company_name: str) -> str:
     if raw_ask:
         return raw_ask.replace("{company}", company_name)
     pitch = (profile.role_pitch or "").strip().rstrip(".")
-    if pitch:
+    if pitch and not any(c in pitch for c in "*#`"):
         return f"I'd love to join {company_name} as {pitch}. Would you be open to a quick chat?"
     return DEFAULT_ASK.replace("{company}", company_name)
 
