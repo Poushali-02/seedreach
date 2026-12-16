@@ -136,7 +136,7 @@ def test_subject_lines_that_break_the_rules_fall_back(given, kept):
 
 
 def test_short_email_is_short_with_one_project_and_one_ask():
-    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence, generate_followup, generate_linkedin
+    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence, generate_followup, generate_linkedin, matching_role
     from datetime import datetime, timezone
 
     body = generate_email(_company("DevTools"), PROFILE).body
@@ -167,6 +167,16 @@ def test_short_email_is_short_with_one_project_and_one_ask():
     assert li is not None and "intern" not in (li.note + " " + li.message).lower()
     fu = generate_followup("Shiplog", "Ada", engineer, datetime(2026, 11, 14, tzinfo=timezone.utc))
     assert fu.subject == "Re: Joining Shiplog" and "intern" not in (fu.subject + " " + fu.body).lower()
+
+    # Full-time ask mentioning an internship (e.g. ending soon) must still not flip wants_internship to True,
+    # and job-board intern classifications without "intern" in the title (Lever/Ashby) must be skipped too.
+    transition = dataclasses.replace(
+        engineer,
+        ask="Would you be open to a full-time role at {company} once my internship ends?",
+    )
+    assert generate_email(_company("DevTools"), transition).subject == "Joining Shiplog"
+    assert matching_role("Backend Engineer", transition, internship_only=True) is None
+    assert matching_role("Backend Engineer", PROFILE, internship_only=True) == "Backend Engineer"
 
 
 def test_profile_validation(tmp_path: Path):

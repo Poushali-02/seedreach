@@ -18,7 +18,7 @@ from seedreach.enrichment.job_boards import JobBoardChecker
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
 from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
 from seedreach.intelligence.subject import write_subject
-from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
+from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin, matching_role
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from seedreach.profile import load_profile
 from seedreach.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
@@ -352,7 +352,8 @@ class Pipeline:
                 self._record("INFO", domain, f"{stale} internship(s) posted over {max_age} days ago not named")
             if boards.problems:
                 self._record("INFO", domain, f"job boards not read: {', '.join(boards.problems)}")
-        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, role)
+        draft_role = matching_role(role, self.profile, internship_only=True)
+        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role)
                     if self.settings.linkedin_note_max > 0 else None)
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
                      role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin)
@@ -406,7 +407,8 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
                                       company_name=found.company.company_name, founder_name=found.founder), **about)
-        draft = generate_email(found.company, self.profile, role=found.role, subject=found.subject)
+        draft_role = matching_role(found.role, self.profile, internship_only=True)
+        draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
                           draft, email.email, **about)

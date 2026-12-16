@@ -26,15 +26,15 @@ _LEGACY_INTERN_SUBJECT = "internship inquiry - {company}"
 
 
 def wants_internship(profile: Profile) -> bool:
-    """True when the candidate's pitch or explicit ask targets an internship/co-op/apprenticeship."""
-    return bool(_INTERN_RE.search(f"{profile.role_pitch or ''} {profile.ask or ''}"))
+    """True when the candidate's target role (`role_pitch`) is an internship, co-op, or apprenticeship."""
+    return bool(_INTERN_RE.search(profile.role_pitch or ""))
 
 
-def matching_role(role: Optional[str], profile: Profile) -> Optional[str]:
+def matching_role(role: Optional[str], profile: Profile, *, internship_only: bool = False) -> Optional[str]:
     """Keep a job-board role unless it's an internship opening and the candidate isn't asking for an internship."""
     if not role:
         return None
-    if _INTERN_RE.search(role) and not wants_internship(profile):
+    if (internship_only or _INTERN_RE.search(role)) and not wants_internship(profile):
         return None
     return role
 
