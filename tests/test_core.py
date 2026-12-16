@@ -157,7 +157,7 @@ def test_short_email_is_short_with_one_project_and_one_ask():
         intro="a product engineer based in Bangalore",
         role_pitch="a product engineer",
         subject="Internship inquiry - {company}",
-        ask="",
+        ask=None,  # load_profile permits "ask": null
     )
     draft = generate_email(_company("DevTools"), engineer, role="Backend Intern")
     assert draft.subject == "Joining Shiplog"

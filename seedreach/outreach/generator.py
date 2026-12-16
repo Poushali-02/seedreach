@@ -27,7 +27,7 @@ _LEGACY_INTERN_SUBJECT = "internship inquiry - {company}"
 
 def wants_internship(profile: Profile) -> bool:
     """True when the candidate's pitch or explicit ask targets an internship/co-op/apprenticeship."""
-    return bool(_INTERN_RE.search(f"{profile.role_pitch} {profile.ask}"))
+    return bool(_INTERN_RE.search(f"{profile.role_pitch or ''} {profile.ask or ''}"))
 
 
 def matching_role(role: Optional[str], profile: Profile) -> Optional[str]:
@@ -41,9 +41,10 @@ def matching_role(role: Optional[str], profile: Profile) -> Optional[str]:
 
 def _ask(profile: Profile, company_name: str) -> str:
     """Use explicit ask, else derive the closing line from `profile.role_pitch` rather than assuming an intern."""
-    if profile.ask.strip():
-        return profile.ask.strip().replace("{company}", company_name)
-    pitch = profile.role_pitch.strip().rstrip(".")
+    raw_ask = (profile.ask or "").strip()
+    if raw_ask:
+        return raw_ask.replace("{company}", company_name)
+    pitch = (profile.role_pitch or "").strip().rstrip(".")
     if pitch:
         return f"I'd love to join {company_name} as {pitch}. Would you be open to a quick chat?"
     return DEFAULT_ASK.replace("{company}", company_name)
@@ -120,8 +121,8 @@ def _short(company: CompanyProfile, profile: Profile, name: str, greeting: str, 
 
 def _long(company: CompanyProfile, profile: Profile, name: str, greeting: str, role: str) -> list[str]:
     signature = "\n".join(filter(None, [profile.name, profile.phone]))
-    intro = profile.intro.strip().rstrip(".")
-    role_pitch = profile.role_pitch.strip().rstrip(".")
+    intro = (profile.intro or "").strip().rstrip(".")
+    role_pitch = (profile.role_pitch or "").strip().rstrip(".")
     pitch = f"I'm {profile.first_name}, {intro}, and I'd love to join {name} as {role_pitch}."
     return [
         greeting,
