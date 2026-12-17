@@ -31,7 +31,7 @@ class Profile:
     linkedin: str = ""
     resume: str = ""
     phone: str = ""
-    subject: str = "Internship inquiry - {company}"
+    subject: str = "Joining {company}"
     closing: str = "If it would be useful, I'm happy to share more detail or jump on a short call."
     email_style: str = "short"  # "short": ~120 words, one project, one ask; "long": every section below
     ask: str = ""  # the short email's last line; may use {company}. Empty: a default ask

@@ -136,16 +136,60 @@ def test_subject_lines_that_break_the_rules_fall_back(given, kept):
 
 
 def test_short_email_is_short_with_one_project_and_one_ask():
-    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence
+    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence, generate_followup, generate_linkedin, matching_role
+    from datetime import datetime, timezone
 
     body = generate_email(_company("DevTools"), PROFILE).body
     assert len(body.split()) <= 130 and body.count("\n\n") == 5  # 6 sections
-    assert DEFAULT_ASK.replace("{company}", "Shiplog") in body and "linkedin.com" not in body  # two links only
+    assert "I'd love to join Shiplog as a remote Backend or Platform Engineering intern." in body
+    assert "linkedin.com" not in body  # two links only
+    no_pitch = dataclasses.replace(PROFILE, role_pitch="")
+    assert DEFAULT_ASK.replace("{company}", "Shiplog") in generate_email(_company("DevTools"), no_pitch).body
     custom = dataclasses.replace(PROFILE, ask="Could I help {company} as an intern this summer?")
     assert "Could I help Shiplog as an intern this summer?" in generate_email(_company("DevTools"), custom).body
     assert _first_sentence("I built X on OSV.dev feeds. It also does Y.") == "I built X on OSV.dev feeds."
     assert _first_sentence("No full stop here") == "No full stop here"
     assert len(generate_email(_company("DevTools"), LONG).body.split()) > len(body.split())
+
+    # Full-time / product engineers must never get intern asks, legacy intern subjects, or intern openings.
+    engineer = dataclasses.replace(
+        PROFILE,
+        intro="a product engineer based in Bangalore",
+        role_pitch="a product engineer",
+        subject="Internship inquiry - {company}",
+        ask=None,  # load_profile permits "ask": null
+    )
+    draft = generate_email(_company("DevTools"), engineer, role="Backend Intern")
+    assert draft.subject == "Joining Shiplog"
+    assert "I'd love to join Shiplog as a product engineer." in draft.body
+    assert "intern" not in (draft.subject + " " + draft.body).lower()
+    li = generate_linkedin(_company("DevTools"), engineer, role="Backend Intern")
+    assert li is not None and "intern" not in (li.note + " " + li.message).lower()
+    fu = generate_followup("Shiplog", "Ada", engineer, datetime(2026, 11, 14, tzinfo=timezone.utc))
+    assert fu.subject == "Re: Joining Shiplog" and "intern" not in (fu.subject + " " + fu.body).lower()
+
+    # Full-time ask mentioning an internship (e.g. ending soon) must still not flip wants_internship to True,
+    # and job-board intern classifications without "intern" in the title (Lever/Ashby) must be skipped too.
+    transition = dataclasses.replace(
+        engineer,
+        ask="Would you be open to a full-time role at {company} once my internship ends?",
+    )
+    assert generate_email(_company("DevTools"), transition).subject == "Joining Shiplog"
+    assert matching_role("Backend Engineer", transition, internship_only=True) is None
+    assert matching_role("Backend Engineer", PROFILE, internship_only=True) == "Backend Engineer"
+    assert matching_role("New Grad Software Engineer", transition, internship_only=False) == "New Grad Software Engineer"
+
+    # Markdown characters inside role_pitch must fall back to DEFAULT_ASK cleanly instead of crashing _assert_plain_text.
+    csharp = dataclasses.replace(engineer, role_pitch="a C# engineer")
+    csharp_draft = generate_email(_company("DevTools"), csharp)
+    assert DEFAULT_ASK.replace("{company}", "Shiplog") in csharp_draft.body
+
+    from seedreach.enrichment.job_boards import Board, _roles_from
+    lever_intern = _roles_from(Board("lever", "acme"), [{"text": "Backend Engineer", "hostedUrl": "u",
+                                                         "categories": {"commitment": "Intern"}}])
+    ashby_grad = _roles_from(Board("ashby", "acme"), {"jobs": [{"title": "New Grad Software Engineer",
+                                                                 "jobUrl": "u", "employmentType": "FullTime"}]})
+    assert lever_intern[0].internship is True and ashby_grad[0].internship is False
 
 
 def test_profile_validation(tmp_path: Path):
@@ -1540,9 +1584,9 @@ def test_eval_scores_wrong_website_catches():
 
 # ---- job boards in the draft (#13) -----------------------------------------
 def test_draft_names_the_role_before_the_ask_and_stays_short():
-    from seedreach.outreach.generator import DEFAULT_ASK
+    from seedreach.outreach.generator import _ask
 
-    ask = DEFAULT_ASK.replace("{company}", "Shiplog")
+    ask = _ask(PROFILE, "Shiplog")
     body = generate_email(_company("DevTools"), PROFILE, role="Software Engineering Intern, Backend").body
     assert f"I saw your Software Engineering Intern, Backend opening. {ask}" in body
     assert len(body.split()) <= 140
