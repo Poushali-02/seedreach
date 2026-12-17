@@ -5,7 +5,7 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-15
+## [0.10.0] - 2026-12-17
 
 More ways to reach a founder and more startups to find: email-finder services, optional crawlers, funding news,
 a subject line per company, and seedreach as an installable package.
