@@ -1,0 +1,98 @@
+.env.example
+  s_2236584d235033::t_0a0fa906512739 29-30
+CHANGELOG.md
+  s_2236584d235033::t_0a0fa906512739 18-21
+README.md
+  s_2236584d235033::t_0a0fa906512739 114,335-337
+examples/github-actions-runner.yml
+  s_2236584d235033::t_0a0fa906512739 103
+seedreach/config.py
+  s_2236584d235033::t_585d1cf5cde9e4 88-90
+seedreach/enrichment/email_finder.py
+  s_2236584d235033::t_585d1cf5cde9e4 10-11,35,127-129,245-271,389-397
+tests/test_core.py
+  s_2236584d235033::t_308818d7a46a7f 522-572
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "665aef73b6cc870f76d739e1d4946ebdecb9c1a8",
+  "branch": "feat/tomba-verify-guesses",
+  "prompts": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:25e5ffd4804ed1d5b3c8dcb12c05c4d7faf9826088de272719bdacd139f36cbb",
+      "total_additions": 107,
+      "total_deletions": 3,
+      "accepted_lines": 107,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:25e5ffd4804ed1d5b3c8dcb12c05c4d7faf9826088de272719bdacd139f36cbb",
+      "stats": {
+        "total_additions": 107,
+        "total_deletions": 3,
+        "accepted_lines": 107,
+        "overriden_lines": 0,
+        "files": {
+          ".env.example": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "CHANGELOG.md": {
+            "total_additions": 4,
+            "total_deletions": 0,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 4,
+            "total_deletions": 1,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "examples/github-actions-runner.yml": {
+            "total_additions": 1,
+            "total_deletions": 0,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "seedreach/config.py": {
+            "total_additions": 3,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "seedreach/enrichment/email_finder.py": {
+            "total_additions": 42,
+            "total_deletions": 2,
+            "accepted_lines": 42,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 51,
+            "total_deletions": 0,
+            "accepted_lines": 51,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"665aef73b6cc870f76d739e1d4946ebdecb9c1a8","tree":"c38217a0820603e274c957bcee13f734835f5d2a","files":{".env.example":"2514a513a906bce7421e6699d88cf42afed35041","CHANGELOG.md":"46b4711d1b12ddff92334a56f09dbeaaca937829","README.md":"cbf3ad2869e7b49aa968c6a3b24579576270d4a5","examples/github-actions-runner.yml":"84513a763ecd605af17d126710f59db16c56cefd","seedreach/config.py":"2e4cc2ad1f45abc4e5de9ef794b457b09d2f4c02","seedreach/enrichment/email_finder.py":"bb0386d1ffc2ca60df396f9aeb53eab6684b8717","tests/test_core.py":"1a7180aaa650ccd5946ee1fc040f4c43dc7732bb"},"digest":"cdf7ff1ac4c248ec8a2aa582f2b9ccb6d6971a037e046aec63f226b85fc7eb95"}
+}
