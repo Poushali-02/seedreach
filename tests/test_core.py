@@ -158,6 +158,7 @@ def test_short_email_is_short_with_one_project_and_one_ask():
         role_pitch="a product engineer",
         subject="Internship inquiry - {company}",
         ask=None,  # load_profile permits "ask": null
+        looking_for="",  # an older profile without the field: the role is guessed from role_pitch
     )
     draft = generate_email(_company("DevTools"), engineer, role="Backend Intern")
     assert draft.subject == "Joining Shiplog"
@@ -181,16 +182,29 @@ def test_short_email_is_short_with_one_project_and_one_ask():
 
     # Only the role sought counts: an internship named as background in role_pitch doesn't make one an intern.
     def wants(pitch: str) -> bool:
-        return wants_internship(dataclasses.replace(PROFILE, role_pitch=pitch))
+        return wants_internship(dataclasses.replace(PROFILE, role_pitch=pitch, looking_for=""))
 
     for pitch in ("a backend engineer, after my internship at Acme", "a data engineer with internship experience",
                   "a product engineer who just finished an internship", "a backend engineer - ex-intern at Acme",
                   "an ex-intern turned platform engineer", "a full-time engineer following my internship",
-                  "a new grad engineer", ""):
+                  "a new grad engineer", "a full-time backend engineer once my internship ends",
+                  "a backend engineer (internship at Acme)", ""):
         assert not wants(pitch), pitch
     for pitch in ("a remote Backend or Platform Engineering intern.", "an intern (summer 2027)", "a co-op student",
-                  "a Backend intern with Django experience", "an engineering intern from June", "an apprentice"):
+                  "a Backend intern with Django experience", "an engineering intern from June", "an apprentice",
+                  "a work-from-home backend intern", "a (remote) backend intern"):
         assert wants(pitch), pitch
+
+    # looking_for, when set, decides instead of the guess
+    def asks(looking_for: str, pitch: str = "a backend engineer, after my internship at Acme") -> bool:
+        return wants_internship(dataclasses.replace(PROFILE, role_pitch=pitch, looking_for=looking_for))
+
+    assert asks("internship") and asks("either") and not asks("full-time", "a backend intern")
+    full_time = dataclasses.replace(engineer, role_pitch="a backend intern", looking_for="full-time")
+    assert matching_role("Backend Intern", full_time, internship_only=True) is None
+    assert generate_email(_company("DevTools"), full_time).subject == "Joining Shiplog"
+    either = dataclasses.replace(engineer, looking_for="either")
+    assert matching_role("Backend Intern", either, internship_only=True) == "Backend Intern"
     background = dataclasses.replace(engineer, role_pitch="a backend engineer, after my internship at Acme")
     assert matching_role("Backend Intern", background, internship_only=True) is None
     assert generate_email(_company("DevTools"), background).subject == "Joining Shiplog"
@@ -222,6 +236,13 @@ def test_profile_validation(tmp_path: Path):
     bad.write_text(json.dumps({**good, "email_style": "medium"}), encoding="utf-8")
     with pytest.raises(ProfileError, match="email_style"):
         load_profile(bad)
+    for value in ("intern", 3, ["internship"]):
+        bad.write_text(json.dumps({**good, "looking_for": value}), encoding="utf-8")
+        with pytest.raises(ProfileError, match="looking_for"):
+            load_profile(bad)
+    for value, expected in ((" Full-Time ", "full-time"), ("either", "either"), ("", ""), (None, "")):
+        bad.write_text(json.dumps({**good, "looking_for": value}), encoding="utf-8")
+        assert load_profile(bad).looking_for == expected
     bad.write_text(json.dumps({**good, "projects": {**good["projects"], "Other": []}}), encoding="utf-8")
     with pytest.raises(ProfileError, match="empty: Other"):
         load_profile(bad)

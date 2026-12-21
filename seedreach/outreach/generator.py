@@ -29,24 +29,34 @@ _INTERN_SOUGHT = re.compile(r"(?<!ex-)(?<!former )" + _INTERN_RE.pattern, re.I)
 
 # Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
 # at Acme" or "a data engineer with internship experience". Only the words before this name the role sought.
+# The words must stand alone, so "work-from-home" or "full-time" never cut the pitch.
 _PITCH_BACKGROUND = re.compile(
-    r"[,;:(\[]|\s[-–—]\s|\b(after|with|who|having|following|from|since|during|where|while|"
-    r"previously|formerly|including|plus|and\s+(?:previously|formerly|recently))\b",
+    r"[,;:]|\s[-–—]\s|(?<![\w-])(after|with|who|having|following|from|since|during|where|while|once|until|"
+    r"when|previously|formerly|including|plus|and\s+(?:previously|formerly|recently))(?![\w-])",
     re.I,
 )
+_BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
 
 
 def _role_sought(role_pitch: str) -> str:
     """The head of `role_pitch`, which completes "I'd love to join Acme as ...": "a backend engineer, after my
-    internship at Shiplog" -> "a backend engineer". The whole text when nothing marks where background starts."""
-    match = _PITCH_BACKGROUND.search(role_pitch)
-    return role_pitch[: match.start()] if match else role_pitch
+    internship at Shiplog" -> "a backend engineer". Bracketed asides are dropped first, so "a (remote) backend
+    intern" keeps its role and "an engineer (internship at Acme)" doesn't gain one."""
+    text = _BRACKETED.sub(" ", role_pitch)
+    match = _PITCH_BACKGROUND.search(text)
+    return text[: match.start()] if match else text
 
 
 def wants_internship(profile: Profile) -> bool:
-    """True when the role the candidate asks for (the head of `role_pitch`) is an internship, co-op or
-    apprenticeship. An internship mentioned as background ("an engineer, after my internship at Acme") doesn't
-    count, and neither does `ask`, which may mention one ending ("…once my internship ends")."""
+    """True when the candidate asks for an internship, co-op or apprenticeship.
+
+    `profile.looking_for` decides when set: "internship" or "either" is yes, "full-time" is no. Older profiles
+    without it are guessed from the head of `role_pitch` (see `_role_sought`): an internship mentioned as
+    background ("an engineer, after my internship at Acme") doesn't count, and `ask` is never read.
+    """
+    looking_for = (profile.looking_for or "").strip().lower()
+    if looking_for:
+        return looking_for in ("internship", "either")
     return bool(_INTERN_SOUGHT.search(_role_sought(profile.role_pitch or "")))
 
 
