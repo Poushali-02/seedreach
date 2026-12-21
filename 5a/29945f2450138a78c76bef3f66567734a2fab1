@@ -1,0 +1,58 @@
+CHANGELOG.md
+  s_46b724d4b2fda2::t_83cc1e203b38eb 12-13
+examples/github-actions-runner.yml
+  s_46b724d4b2fda2::t_83cc1e203b38eb 51,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "5a29945f2450138a78c76bef3f66567734a2fab1",
+  "branch": "chore/pin-template-v0.10.0",
+  "prompts": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:d6336778411b17cb7fb78962ca52dcafa6db13a4fb0c93343e285208f116030c",
+      "total_additions": 4,
+      "total_deletions": 1,
+      "accepted_lines": 4,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:d6336778411b17cb7fb78962ca52dcafa6db13a4fb0c93343e285208f116030c",
+      "stats": {
+        "total_additions": 4,
+        "total_deletions": 1,
+        "accepted_lines": 4,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "examples/github-actions-runner.yml": {
+            "total_additions": 2,
+            "total_deletions": 1,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"5a29945f2450138a78c76bef3f66567734a2fab1","tree":"dda27723478a1d2ce13d6276127e10434b25c455","files":{"CHANGELOG.md":"61a0ecd57fa819f8d5ed53666c3db914a469046f","examples/github-actions-runner.yml":"769c8f4ed3fe08744b137245d63d4798f4746e7f"},"digest":"662b336692864f91400e300d651eb42c4eedef69b48a94c3094780601c7e7b57"}
+}
