@@ -76,16 +76,16 @@ Edit `profile.json`. It is git-ignored, so your details stay on your machine.
 |---|---|---|
 | `name` | yes | Your full name. The first word is used in the intro. |
 | `intro` | yes | Completes "I'm Alex, ..." e.g. `a Computer Science student (graduating 2028) based in Lisbon`. |
-| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.` (long emails) |
+| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.` or `a backend engineer.` Also the short email's ask when `ask` is unset. Intern openings on a company's job board are named in a draft only when the role you name here (the words before any `,` or "after", "with" and the like) is an internship, co-op or apprenticeship: `a backend engineer, after my internship at Acme` is not. |
 | `experience` | yes | One or two sentences about your most relevant experience. (long emails) |
 | `stack` | yes | Your core technologies, as a phrase. |
 | `projects` | no | Paragraphs per company domain: `DevTools`, `Fintech`, `AI Agents`, `B2B SaaS`, and an `Other` fallback. Short emails use the **first sentence of the first paragraph**, so make that sentence your strongest proof (e.g. `I built ExampleCRM, ...`). Without a matching topic or `Other`, a short email quotes the first sentence of `experience` and a long one leaves the projects paragraph out. |
 | `keywords` | no | Your own topics, e.g. `{"Sports": ["sport", "cricket"]}` with a `"Sports"` entry under `projects`. When one of the words is in what the company does (whole words, plurals too), that entry is used instead of the domain's, and the company is never skipped as "not software". Use it where your experience beats a project, e.g. an internship in that field. |
 | `portfolio`, `github`, `linkedin`, `resume`, `phone` | no | Shown at the bottom. Blank ones are left out. |
-| `subject` | no | Fallback subject line, used only when the model gives no usable subject for a company (each company normally gets its own, about their product); `{company}` is replaced with the company name. |
+| `subject` | no | Fallback subject line, used only when the model gives no usable subject for a company (each company normally gets its own, about their product); `{company}` is replaced with the company name. Default: *Joining {company}*. The old default, *Internship inquiry - {company}*, is replaced by it when `role_pitch` isn't an internship. |
 | `closing` | no | The closing line before your links. (long emails) |
 | `email_style` | no | `short` (default, about 100–130 words: opener, who you are, one project, one ask, two links and your resume) or `long` (every section above). |
-| `ask` | no | The short email's last line; `{company}` is replaced. Default: *Would you be open to a remote intern at {company}? I'd be glad to start with a short trial task.* |
+| `ask` | no | The short email's last line; `{company}` is replaced. Default: built from `role_pitch`, *I'd love to join {company} as <role_pitch>. Would you be open to a quick chat?*, or *Would you be open to a quick chat about joining {company}?* when `role_pitch` is empty or has Markdown characters. |
 
 Plain text only: emails must not contain `*`, `#` or backticks, and the generator refuses to build a draft
 that does.

@@ -23,11 +23,31 @@ DEFAULT_ASK = "Would you be open to a quick chat about joining {company}?"
 _SENTENCE = re.compile(r"(.+?[.!?])(?=\s+[A-Z(\"']|\s*$)", re.S)
 _INTERN_RE = re.compile(r"\b(intern(ship)?s?|co-?op|apprentice(ship)?|trainee)\b", re.I)
 _LEGACY_INTERN_SUBJECT = "internship inquiry - {company}"
+# _INTERN_RE, except a past one: "an ex-intern turned engineer", "a former intern" don't ask for an internship
+_INTERN_SOUGHT = re.compile(r"(?<!ex-)(?<!former )" + _INTERN_RE.pattern, re.I)
+
+
+# Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
+# at Acme" or "a data engineer with internship experience". Only the words before this name the role sought.
+_PITCH_BACKGROUND = re.compile(
+    r"[,;:(\[]|\s[-–—]\s|\b(after|with|who|having|following|from|since|during|where|while|"
+    r"previously|formerly|including|plus|and\s+(?:previously|formerly|recently))\b",
+    re.I,
+)
+
+
+def _role_sought(role_pitch: str) -> str:
+    """The head of `role_pitch`, which completes "I'd love to join Acme as ...": "a backend engineer, after my
+    internship at Shiplog" -> "a backend engineer". The whole text when nothing marks where background starts."""
+    match = _PITCH_BACKGROUND.search(role_pitch)
+    return role_pitch[: match.start()] if match else role_pitch
 
 
 def wants_internship(profile: Profile) -> bool:
-    """True when the candidate's target role (`role_pitch`) is an internship, co-op, or apprenticeship."""
-    return bool(_INTERN_RE.search(profile.role_pitch or ""))
+    """True when the role the candidate asks for (the head of `role_pitch`) is an internship, co-op or
+    apprenticeship. An internship mentioned as background ("an engineer, after my internship at Acme") doesn't
+    count, and neither does `ask`, which may mention one ending ("…once my internship ends")."""
+    return bool(_INTERN_SOUGHT.search(_role_sought(profile.role_pitch or "")))
 
 
 def matching_role(role: Optional[str], profile: Profile, *, internship_only: Optional[bool] = None) -> Optional[str]:

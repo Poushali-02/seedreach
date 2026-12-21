@@ -5,6 +5,16 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Changed
+- Drafts no longer assume you want an internship (#115). With no `ask`, the short email's last line comes from
+  `role_pitch` ("I'd love to join Acme as a backend engineer. Would you be open to a quick chat?"); the default
+  `subject` is now "Joining {company}", and the old "Internship inquiry - {company}" is replaced by it when
+  `role_pitch` isn't an internship. Intern openings from job boards (including Lever/Ashby roles flagged as
+  internships without "intern" in the title) are named in drafts and LinkedIn notes only for profiles asking for
+  one; full-time new-grad roles still are. Only the role sought counts: the words of `role_pitch` before a comma
+  or "after", "with", "who" and the like, so "a backend engineer, after my internship at Acme" is not an intern.
+  New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
+
 ### Added
 - **Startup Chronicle** (`startupchronicle.in/feed/`) is a new funding-news feed, counted as `India`.
 - **Funding news has an age limit** (`FUNDING_MAX_AGE_DAYS`, 30 by default; 0 for any age): older articles are

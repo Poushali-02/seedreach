@@ -58,7 +58,8 @@ python main.py run --limit 5
       step 4 on purpose: inside it, the subject changed the stage judgement. A subject with job-ad wording,
       over 70 characters or missing is dropped and `profile.subject` is used.
    7. Writes a plain-text draft from your `profile.json`, choosing the project paragraph that matches
-      the company's domain and naming the open internship, if any (`seedreach/outreach/generator.py`).
+      the company's domain and naming the open internship, if any and if `role_pitch` asks for one
+      (`seedreach/outreach/generator.py`).
    8. Saves it to Gmail Drafts (`seedreach/outreach/gmail_client.py`) and records it in SQLite (`seedreach/db.py`).
 3. The run stops after `--limit` drafts, or after `limit × 6` attempts to cap LLM spend.
 4. **With `JOB_ALERTS=1`**, the run then reads your job-alert emails from the last `JOB_ALERT_DAYS`

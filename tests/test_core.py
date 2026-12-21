@@ -136,7 +136,7 @@ def test_subject_lines_that_break_the_rules_fall_back(given, kept):
 
 
 def test_short_email_is_short_with_one_project_and_one_ask():
-    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence, generate_followup, generate_linkedin, matching_role
+    from seedreach.outreach.generator import DEFAULT_ASK, _first_sentence, generate_followup, generate_linkedin, matching_role, wants_internship
     from datetime import datetime, timezone
 
     body = generate_email(_company("DevTools"), PROFILE).body
@@ -178,6 +178,22 @@ def test_short_email_is_short_with_one_project_and_one_ask():
     assert matching_role("Backend Engineer", transition, internship_only=True) is None
     assert matching_role("Backend Engineer", PROFILE, internship_only=True) == "Backend Engineer"
     assert matching_role("New Grad Software Engineer", transition, internship_only=False) == "New Grad Software Engineer"
+
+    # Only the role sought counts: an internship named as background in role_pitch doesn't make one an intern.
+    def wants(pitch: str) -> bool:
+        return wants_internship(dataclasses.replace(PROFILE, role_pitch=pitch))
+
+    for pitch in ("a backend engineer, after my internship at Acme", "a data engineer with internship experience",
+                  "a product engineer who just finished an internship", "a backend engineer - ex-intern at Acme",
+                  "an ex-intern turned platform engineer", "a full-time engineer following my internship",
+                  "a new grad engineer", ""):
+        assert not wants(pitch), pitch
+    for pitch in ("a remote Backend or Platform Engineering intern.", "an intern (summer 2027)", "a co-op student",
+                  "a Backend intern with Django experience", "an engineering intern from June", "an apprentice"):
+        assert wants(pitch), pitch
+    background = dataclasses.replace(engineer, role_pitch="a backend engineer, after my internship at Acme")
+    assert matching_role("Backend Intern", background, internship_only=True) is None
+    assert generate_email(_company("DevTools"), background).subject == "Joining Shiplog"
 
     # Markdown characters inside role_pitch must fall back to DEFAULT_ASK cleanly instead of crashing _assert_plain_text.
     csharp = dataclasses.replace(engineer, role_pitch="a C# engineer")
