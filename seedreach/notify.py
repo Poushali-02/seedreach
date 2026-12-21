@@ -46,8 +46,8 @@ def _name(result: Result) -> str:
     return display_name(result.company) if result.company else result.domain
 
 
-def build_summary(results: list[Result], alert_count: int = 0) -> str:
-    """e.g. 'seedreach: 3 new drafts: HillStar, Alter · 2 skipped · 4 new from job alerts'."""
+def build_summary(results: list[Result], alert_count: int = 0, listed_count: int = 0) -> str:
+    """e.g. 'seedreach: 3 new drafts: HillStar, Alter · 2 skipped · 4 new from job alerts · 5 new from internship lists'."""
     drafted = [_name(r) for r in results if r.outcome == "drafted"]
     skipped = sum(r.outcome == "skipped" for r in results)
     errors = sum(r.outcome == "error" for r in results)
@@ -59,6 +59,8 @@ def build_summary(results: list[Result], alert_count: int = 0) -> str:
     parts = [head, f"{skipped} skipped"]
     if alert_count:
         parts.append(f"{alert_count} new from job alerts")
+    if listed_count:
+        parts.append(f"{listed_count} new from internship lists")
     if errors:
         parts.append(f"{errors} error{'s' if errors != 1 else ''}")
     return "seedreach: " + " · ".join(parts)

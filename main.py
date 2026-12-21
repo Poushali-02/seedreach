@@ -141,19 +141,18 @@ def run(
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(2)
     alerts = pipe.job_alerts()  # empty unless JOB_ALERTS=1
-    if alerts:
-        console.print(f"\n[bold]{len(alerts)} new from your job alerts[/bold] (apply yourself; no draft is made)")
-        for a in alerts:
-            console.print(f"  {a.company}: {a.role}{', ' + a.location if a.location else ''}  [dim]{a.apply_url}[/dim]")
+    _print_openings(alerts, "from your job alerts")
+    listed = pipe.listed_internships()  # empty unless INTERNSHIP_LISTS is set
+    _print_openings(listed, "from internship lists")
     if not dry_run:
         _print_changes(pipe.track())
         _reply_alerts(pipe.db, lambda: (pipe.scraper, pipe.extractor), lambda: pipe.profile, briefs)
         _print_followups(pipe.follow_up())
     if digest is not None:  # written even when empty, so a scheduler can tell "nothing new" from "didn't run"
-        digest.write_text(build_digest(results, dry_run=dry_run, alerts=alerts), encoding="utf-8")
+        digest.write_text(build_digest(results, dry_run=dry_run, alerts=alerts, listed=listed), encoding="utf-8")
     counts = _summary(results, dry_run)
     if not dry_run:  # before the exit below, so a failed run still reports
-        send_summary(build_summary(results, len(alerts)), get_settings())
+        send_summary(build_summary(results, len(alerts), len(listed)), get_settings())
     _run_stats(pipe.traces)
     if counts["error"] and not counts["drafted"]:
         raise typer.Exit(1)  # every attempt failed (LLM or Gmail outage): let schedulers flag the run
@@ -248,6 +247,17 @@ def add_target(
 def _brief_tools() -> tuple[Scraper, Extractor]:
     settings = get_settings()
     return Scraper(settings), Extractor(settings)
+
+
+def _print_openings(jobs, where: str) -> None:
+    """Openings to apply to. Their text comes from emails and lists others write, so it is escaped: a stray
+    `[/x]` in a role must not stop the run before the digest is written."""
+    if not jobs:
+        return
+    console.print(f"\n[bold]{len(jobs)} new {where}[/bold] (apply yourself; no draft is made)")
+    for a in jobs:
+        place = f", {a.location}" if a.location else ""
+        console.print(f"  {escape(a.company)}: {escape(a.role)}{escape(place)}  [dim]{escape(a.apply_url)}[/dim]")
 
 
 def _send_alert(b: ReplyBrief) -> bool:

@@ -5,12 +5,43 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
-### Changed
+### Added
+- **Startup Chronicle** (`startupchronicle.in/feed/`) is a new funding-news feed, counted as `India`.
+- **Funding news has an age limit** (`FUNDING_MAX_AGE_DAYS`, 30 by default; 0 for any age): older articles are
+  skipped before they are fetched, so a feed that posts rarely doesn't bring raises from months back. Articles
+  with no date are kept. `funding_leads(..., max_age_days=, now=)` and `article_age_days()` take it.
+- **Internship lists on GitHub** (`INTERNSHIP_LISTS`, off by default): openings from community lists such as
+  `SimplifyJobs/Summer2027-Internships` are listed in the run digest under *From internship lists*, each once,
+  filtered by age (`INTERNSHIP_LIST_DAYS`), location (`INTERNSHIP_LIST_REGIONS`) and capped per run
+  (`INTERNSHIP_LIST_MAX`). They don't become drafts. `seedreach.sourcing.internship_lists.list_openings()` is a
+  plain function for callers without Gmail, and `Pipeline.listed_internships()` records what was listed.
+- `build_digest(..., listed=...)` and `build_summary(results, alert_count, listed_count)` take the new openings.
+- The scheduled-runs template passes `INTERNSHIP_LISTS`, `INTERNSHIP_LIST_DAYS`, `INTERNSHIP_LIST_REGIONS`,
+  `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
-- `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
-  first sentence of `experience` in a short email and leaves the projects paragraph out of a long one.
-  `Profile.projects` defaults to `{}` and `projects_for()` can now return `[]`. Entries that exist still need a
-  paragraph, and every `keywords` topic still needs a `projects` entry.
+### Fixed
+- The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
+  `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
+  the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.
+- In the scheduled-runs template, the run step has its own 20-minute limit, under the job's (now 25), so a slow run
+  is stopped in time for the state (`outreach.db`) to be saved and no draft is written twice on the next run.
+
+## [0.10.1] - 2026-12-21
+
+A founder who opted out of Hunter is no longer reached another way.
+
+### Fixed
+- A founder who asked Hunter not to process their data (HTTP 451, `claimed_email`) is no longer reached another
+  way. Hunter's answer was treated as a miss, so a later finder service, an address built from the site's format
+  or a guess could still find them. Now the search stops for that company and it is skipped ("the founder asked
+  an email-finder service not to process their data"), with no LinkedIn note and not listed under *Needs a contact*.
+  `EmailFinder.opted_out` holds the domains this happened to in a run. An address the founder published on their
+  own site is still found first, as before.
+
+## [0.10.0] - 2026-12-17
+
+More ways to reach a founder and more startups to find: email-finder services, optional crawlers, funding news,
+a subject line per company, and seedreach as an installable package.
 
 ### Added
 - Funding news as a lead source (`--source funding`, also in `all`), first written by `amit-dev01` (#102, closes
@@ -61,6 +92,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 - An installed package reads `.env`, `profile.json` and the database from the current folder, or from
   `SEEDREACH_HOME` when set. A clone keeps using its own folder.
 - Contributors with open branches: change `from src.` imports to `from seedreach.`.
+- `projects` in `profile.json` is optional, and so is its `Other` entry. A profile with no matching topic quotes the
+  first sentence of `experience` in a short email and leaves the projects paragraph out of a long one.
+  `Profile.projects` defaults to `{}` and `projects_for()` can now return `[]`. Entries that exist still need a
+  paragraph, and every `keywords` topic still needs a `projects` entry.
 
 ## [0.9.0] - 2026-11-20
 
@@ -362,7 +397,10 @@ First public release.
 - `HEADLESS` mode and a GitHub Actions template for scheduled runs from a private repo.
 - Contributing guide, security policy, issue templates and CI on Python 3.10 and 3.13.
 
-[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/Poushali-02/seedreach/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Poushali-02/seedreach/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Poushali-02/seedreach/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Poushali-02/seedreach/compare/v0.5.2...v0.6.0

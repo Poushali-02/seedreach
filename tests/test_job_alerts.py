@@ -143,3 +143,14 @@ def test_alerts_are_off_by_default_and_never_fail_a_run(tmp_path: Path, monkeypa
     on = _pipeline(tmp_path, monkeypatch, dry_run=False, job_alerts=True)
     on.gmail = _Mailbox(error=GmailError("insufficient permission"))
     assert on.job_alerts() == []
+
+
+def test_printed_openings_are_escaped(capsys):
+    import main
+
+    job = AlertJob("acme/list", "Acme [/bold]", "Intern [link]", "https://example.com/a?x=[1]", "Pune [/x]")
+    main._print_openings([job], "from internship lists")  # Rich would raise MarkupError on the raw text
+    out = capsys.readouterr().out
+    assert "Acme [/bold]" in out and "Pune [/x]" in out
+    main._print_openings([], "from nowhere")
+    assert capsys.readouterr().out == ""
