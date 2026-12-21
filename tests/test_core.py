@@ -1374,6 +1374,11 @@ def test_a_founder_who_opted_out_of_a_finder_is_skipped_and_not_listed(tmp_path:
     assert r.outcome == "skipped" and "asked an email-finder service not to process their data" in r.detail
     assert pipe.db.needs_contact() == []  # not offered as someone to reach another way
     assert r.linkedin is None and pipe.db.linkedin_texts() == []  # and no LinkedIn note for them
+    # a note saved on an earlier run is cleared when the opt-out is seen on a retry
+    pipe.db.save_linkedin("useshiplog.com", "Hi Ada", "Thanks for connecting")
+    assert pipe.db.linkedin_texts()
+    pipe.process("https://useshiplog.com", "hn", force=True)
+    assert pipe.db.linkedin_texts() == []
 
 
 def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):

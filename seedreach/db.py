@@ -360,7 +360,8 @@ class Database:
             ).fetchall()
 
     # ---- LinkedIn (#20) ------------------------------------------------
-    def save_linkedin(self, domain: str, note: str, message: str) -> None:
+    def save_linkedin(self, domain: str, note: Optional[str], message: Optional[str]) -> None:
+        """Store the LinkedIn note and message for a company; None for both clears them."""
         with self._conn() as conn:
             conn.execute("UPDATE companies SET linkedin_note = ?, linkedin_message = ? WHERE domain = ?",
                          (note, message, domain))
