@@ -8,8 +8,10 @@ Contributed by Amit Dey (amit-dev01) in #102.
 
 from __future__ import annotations
 
+import calendar
 import logging
 import re
+import time
 from typing import Iterable, Iterator, Optional
 from urllib.parse import quote, unquote, urljoin, urlparse, urlsplit
 
@@ -237,19 +239,38 @@ def fetch_allowed(client: httpx.Client, robots: RobotChecker, url: str) -> Optio
     return None
 
 
+def article_age_days(entry: object, now: float) -> Optional[float]:
+    """Days since a feed item was published (or updated, when it has no publish date); None when it has neither."""
+    get = getattr(entry, "get", None)
+    if get is None:
+        return None
+    stamp = get("published_parsed") or get("updated_parsed")
+    if not stamp:
+        return None
+    try:
+        return (now - calendar.timegm(stamp)) / 86400
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def funding_leads(
     client: httpx.Client,
     user_agent: str,
     feeds: Iterable[tuple[str, tuple[str, ...]]] = FEEDS,
+    *,
+    max_age_days: int = 0,
+    now: Optional[float] = None,
 ) -> Iterator[Lead]:
     """Leads from funding news, lazily: one article is fetched only when the next lead is asked for.
 
     Feeds are read in the order given. Items whose title doesn't announce a raise are skipped without
-    fetching the article, as are articles robots.txt disallows. An article whose body doesn't link the
+    fetching the article, as are items published more than `max_age_days` ago (0 keeps every age; an item
+    with no date is kept) and articles robots.txt disallows. An article whose body doesn't link the
     company is dropped rather than guessed. Never raises on network or feed problems: that feed or that
     article is logged and skipped.
     """
     robots = RobotChecker(client, user_agent)
+    now = time.time() if now is None else now
     seen: set[str] = set()
     for feed_url, regions in feeds:
         try:
@@ -265,6 +286,9 @@ def funding_leads(
             article_url = (entry.get("link") or "").strip()
             if not article_url or not is_funding_title(title):
                 continue
+            age = article_age_days(entry, now)
+            if max_age_days and age is not None and age > max_age_days:
+                continue  # a feed that posts rarely still lists raises from months ago
             page = fetch_allowed(client, robots, article_url)
             if page is None:
                 continue
@@ -295,4 +319,5 @@ class FundingNewsProvider(BaseSourcingProvider):
         )
 
     def iter_leads(self) -> Iterator[Lead]:
-        return funding_leads(self.client, self.settings.user_agent, feeds_for(self.settings.prefer_regions))
+        return funding_leads(self.client, self.settings.user_agent, feeds_for(self.settings.prefer_regions),
+                             max_age_days=self.settings.funding_max_age_days)

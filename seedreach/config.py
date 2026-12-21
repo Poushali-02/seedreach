@@ -134,6 +134,9 @@ class Settings(BaseSettings):
     # Don't name an internship first posted more than this many days ago (openings often stay listed long
     # after anyone reads applications). 0 turns the limit off. Roles whose board gives no date are kept.
     max_role_age_days: int = 60
+    # Funding news: skip articles published more than this many days ago, so a feed that posts rarely doesn't
+    # bring raises from months back. 0 turns the limit off. Articles with no date are kept.
+    funding_max_age_days: int = 30
     # Read your own job-alert emails (Naukri and LinkedIn so far) and list each new opening in the run digest with its
     # apply link. Needs Gmail's read-only scope, so the first run after turning this on signs you in again.
     job_alerts: bool = False

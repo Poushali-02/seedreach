@@ -305,7 +305,8 @@ notes across monorepo packages. Would love to connect.
 - **Funding news** (`funding`, first written by `amit-dev01`): startups that just raised, from the RSS feeds of
   TechCrunch (startups), Inc42, Entrackr and Startup Chronicle. Only items whose headline announces a raise are read (funding,
   seed or Series A, or "raises", "bags", "secures" or "nabs" with an amount), and only where the site's
-  `robots.txt` allows it, checked again at every redirect; a site whose `robots.txt` can't be read is left
+  `robots.txt` allows it, checked again at every redirect, and only articles published in the last
+  `FUNDING_MAX_AGE_DAYS` (30; 0 for any age; an undated item is kept), checked before the article is fetched; a site whose `robots.txt` can't be read is left
   alone. The company's site is a link **inside the article text** whose name or domain the headline mentions,
   and only the one who raised when it says who ("Acme raises $5M from Shiplog Capital": Acme, never
   Shiplog Capital), so the site's menus,
@@ -454,11 +455,12 @@ Known gaps, each the subject of a follow-up:
   companies instead, so it was left as is.
 - **Domains**: reading more pages made the domain slightly less accurate and less stable; consumer and
   health companies are sometimes filed as B2B SaaS or AI Agents.
-- **Funding news from India**: Inc42, Entrackr and Startup Chronicle articles rarely link the company's own site, so these
-  feeds give few leads (in December 2026, one of 31 Inc42 and Entrackr funding articles did, and one of five
-  Startup Chronicle ones), while TechCrunch's nearly always
-  do. That one was an interview with an investment banker whose headline mentioned "funding": the filter let
-  it through and it yielded the bank's site, which the software check then skipped.
+- **Funding news from India**: Inc42, Entrackr and Startup Chronicle articles rarely link the company's own
+  site, so these feeds give few leads, while TechCrunch's nearly always do. In December 2026, one of 31 Inc42
+  and Entrackr funding articles did: an interview with an investment banker whose headline mentioned
+  "funding", so the filter let it through and it yielded the bank's site, which the software check then
+  skipped. Startup Chronicle posts rarely (its feed's funding articles were 6 to 7 months old that month), so
+  with the 30-day limit it gives leads only after it publishes new funding news.
 
 To run the evals on your own set of startups, see [evals/README.md](evals/README.md). The dataset itself
 isn't in the repo, because it holds real founder names.

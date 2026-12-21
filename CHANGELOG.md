@@ -7,6 +7,9 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ### Added
 - **Startup Chronicle** (`startupchronicle.in/feed/`) is a new funding-news feed, counted as `India`.
+- **Funding news has an age limit** (`FUNDING_MAX_AGE_DAYS`, 30 by default; 0 for any age): older articles are
+  skipped before they are fetched, so a feed that posts rarely doesn't bring raises from months back. Articles
+  with no date are kept. `funding_leads(..., max_age_days=, now=)` and `article_age_days()` take it.
 - **Internship lists on GitHub** (`INTERNSHIP_LISTS`, off by default): openings from community lists such as
   `SimplifyJobs/Summer2027-Internships` are listed in the run digest under *From internship lists*, each once,
   filtered by age (`INTERNSHIP_LIST_DAYS`), location (`INTERNSHIP_LIST_REGIONS`) and capped per run

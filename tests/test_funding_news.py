@@ -235,6 +235,50 @@ def test_funding_leads_from_a_feed():
     assert any(u.endswith("/moved/") for u in requested)  # its redirect target is disallowed: not followed
 
 
+DATED_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Startups</title>
+  <item><title>Acme raises $3M in seed funding</title><pubDate>Thu, 26 Nov 2026 10:00:00 +0000</pubDate>
+        <link>https://news.example/acme-old/</link></item>
+  <item><title>Acme raises $15M in a Series A</title><pubDate>Mon, 14 Dec 2026 10:00:00 +0000</pubDate>
+        <link>https://news.example/acme-new/</link></item>
+</channel></rss>"""
+NOW = 1797854400.0  # 21 Dec 2026 10:00 UTC: the first item is 25 days old, the second 7
+
+
+def test_old_articles_are_skipped_before_fetching():
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested.append(url)
+        if url.endswith("/robots.txt"):
+            return httpx.Response(404)
+        if url.endswith("/feed/"):
+            return httpx.Response(200, content=DATED_FEED.encode())
+        return httpx.Response(200, text=_page("techcrunch.html"))
+
+    feeds = (("https://news.example/feed/", ()),)
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    leads = list(funding_leads(client, "TestAgent/1.0", feeds, max_age_days=10, now=NOW))
+    assert [lead.context for lead in leads] == ["Acme raises $15M in a Series A."]
+    assert not any("acme-old" in u for u in requested)  # too old: never fetched
+
+    requested.clear()
+    leads = list(funding_leads(client, "TestAgent/1.0", feeds, now=NOW))  # 0: no age limit
+    assert [lead.context for lead in leads] == ["Acme raises $3M in seed funding."]  # the older item, then a repeat
+    assert any("acme-old" in u for u in requested)
+
+
+def test_article_age():
+    from seedreach.sourcing.funding_news import article_age_days
+    import feedparser
+
+    old, new = feedparser.parse(DATED_FEED).entries
+    assert round(article_age_days(old, NOW)) == 25 and round(article_age_days(new, NOW)) == 7
+    assert article_age_days({"title": "no date"}, NOW) is None
+    assert Settings().funding_max_age_days == 30
+
 def test_regions_come_from_the_feed():
     feeds = (("https://inc42.com/feed/", ("India",)),)
     leads = list(funding_leads(_client([]), "TestAgent/1.0", feeds))
