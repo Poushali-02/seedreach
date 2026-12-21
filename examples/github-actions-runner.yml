@@ -100,6 +100,7 @@ jobs:
           PROSPEO_API_KEY: ${{ secrets.PROSPEO_API_KEY }}
           TOMBA_API_KEY: ${{ secrets.TOMBA_API_KEY }}
           TOMBA_SECRET_KEY: ${{ secrets.TOMBA_SECRET_KEY }}
+          TOMBA_VERIFY_PER_RUN: ${{ vars.TOMBA_VERIFY_PER_RUN || '2' }}
           SNOV_API_USER_ID: ${{ secrets.SNOV_API_USER_ID }}
           SNOV_API_USER_SECRET: ${{ secrets.SNOV_API_USER_SECRET }}
           FINDYMAIL_API_KEY: ${{ secrets.FINDYMAIL_API_KEY }}
