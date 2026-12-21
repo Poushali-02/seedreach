@@ -1,0 +1,155 @@
+.env.example
+  s_2236584d235033::t_61dccd3bc44641 88-97
+CHANGELOG.md
+  s_2236584d235033::t_61dccd3bc44641 8-16
+README.md
+  s_2236584d235033::t_61dccd3bc44641 296,306,314-316,391-402,457-459
+main.py
+  s_2236584d235033::t_a0335fc811a08c 148-152,158,161
+seedreach/config.py
+  s_2236584d235033::t_c9d764ae4e705a 155-161
+seedreach/digest.py
+  s_2236584d235033::t_a0335fc811a08c 46-47,53,68-72
+seedreach/notify.py
+  s_2236584d235033::t_c8de966b1c1588 49-50,62-63
+seedreach/pipeline.py
+  s_2236584d235033::t_4e826c8407703d 27,475-495
+seedreach/sourcing/funding_news.py
+  s_2236584d235033::t_8b61d25f1f9beb 1,31-32,36
+seedreach/sourcing/internship_lists.py
+  s_2236584d235033::t_c9d764ae4e705a 1-14,16-43,45,47-53,56-115
+  s_2236584d235033::t_c81a9c918ae09a 15,44,46,54-55
+seedreach/utils.py
+  s_2236584d235033::t_8b61d25f1f9beb 28
+tests/test_core.py
+  s_2236584d235033::t_ea8c80e0358d37 1831,1928,2735
+tests/test_funding_news.py
+  s_2236584d235033::t_2cbd9bd2ae7290 35,246
+tests/test_internship_lists.py
+  s_2236584d235033::t_2cbd9bd2ae7290 1-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "b22209bce6325490f6601911781f3433d96f17d7",
+  "branch": "feat/india-feeds-internships",
+  "prompts": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:be4c2404dc24ac18d8b11abde6e8ffff7b781ceb3cd2b2582977daf6cde37817",
+      "total_additions": 378,
+      "total_deletions": 31,
+      "accepted_lines": 366,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:be4c2404dc24ac18d8b11abde6e8ffff7b781ceb3cd2b2582977daf6cde37817",
+      "stats": {
+        "total_additions": 378,
+        "total_deletions": 31,
+        "accepted_lines": 366,
+        "overriden_lines": 0,
+        "files": {
+          ".env.example": {
+            "total_additions": 10,
+            "total_deletions": 0,
+            "accepted_lines": 10,
+            "overriden_lines": 0
+          },
+          "CHANGELOG.md": {
+            "total_additions": 9,
+            "total_deletions": 0,
+            "accepted_lines": 9,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 20,
+            "total_deletions": 5,
+            "accepted_lines": 20,
+            "overriden_lines": 0
+          },
+          "main.py": {
+            "total_additions": 7,
+            "total_deletions": 2,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "seedreach/config.py": {
+            "total_additions": 7,
+            "total_deletions": 0,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "seedreach/digest.py": {
+            "total_additions": 8,
+            "total_deletions": 3,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "seedreach/notify.py": {
+            "total_additions": 4,
+            "total_deletions": 2,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "seedreach/pipeline.py": {
+            "total_additions": 22,
+            "total_deletions": 0,
+            "accepted_lines": 22,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/funding_news.py": {
+            "total_additions": 4,
+            "total_deletions": 2,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/internship_lists.py": {
+            "total_additions": 120,
+            "total_deletions": 5,
+            "accepted_lines": 115,
+            "overriden_lines": 0
+          },
+          "seedreach/utils.py": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 3,
+            "total_deletions": 3,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "tests/test_funding_news.py": {
+            "total_additions": 2,
+            "total_deletions": 1,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "tests/test_internship_lists.py": {
+            "total_additions": 161,
+            "total_deletions": 7,
+            "accepted_lines": 154,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"b22209bce6325490f6601911781f3433d96f17d7","tree":"af15e94716d5043e39f409176183bccb57208f1d","files":{".env.example":"5d7aed78c82f125ec5ede4d16c25533d359a4db2","CHANGELOG.md":"e515f0a8dbc50999f0d67e9478d4d36720be7036","README.md":"eec0c82d900e46911264c493090e2ccbededc75a","main.py":"c0a369fb52888fc7d261ad422c05a51e8c5904dc","seedreach/config.py":"e686cce624a2b405f7756e2fe84f8967890ef81a","seedreach/digest.py":"63cd884979650249357b13f3658a6846408c105f","seedreach/notify.py":"f95693e5b4d62662cf7e56c75edbf38d8e5f342e","seedreach/pipeline.py":"c3ea8ce6838baf6ac1224a72dad9b5f43059406c","seedreach/sourcing/funding_news.py":"142cd84fee45463f0138573acef2119570d04b5b","seedreach/sourcing/internship_lists.py":"4de61e7004f967cac9a2d52c89008bcbfcf90821","seedreach/utils.py":"f6adafb61a468dbadeb429bc2924cd001b9384fa","tests/test_core.py":"96bb07613318073871a1004fcff3d3f4a8faede8","tests/test_funding_news.py":"cc91b40804d4300844acfe5ac8a0e855eef4c264","tests/test_internship_lists.py":"e5ee375ca2419eaea638c37055884e61c9c4969d"},"digest":"bc3458dfd6f27c904ab483e75d7d1a0554e89622ed73d999b7cd6a6ed4aaa430"}
+}
