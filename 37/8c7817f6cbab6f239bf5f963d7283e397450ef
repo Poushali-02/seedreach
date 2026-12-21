@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "378c7817f6cbab6f239bf5f963d7283e397450ef",
+  "branch": "chore/pin-template-v0.10.0",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"378c7817f6cbab6f239bf5f963d7283e397450ef","tree":"3944e65ce6491a2360755197b880aa8a696738e4","files":{},"digest":"40c8ab5f808e11c88b440301d62fe110ca50f7199d850d73552702bde1a18b30"}
+}
