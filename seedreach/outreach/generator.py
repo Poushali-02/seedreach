@@ -50,13 +50,17 @@ def _role_sought(role_pitch: str) -> str:
 def wants_internship(profile: Profile) -> bool:
     """True when the candidate asks for an internship, co-op or apprenticeship.
 
-    `profile.looking_for` decides when set: "internship" or "either" is yes, "full-time" is no. Older profiles
+    `profile.looking_for` decides when set: yes when it includes "internship", no for any mix of "full-time",
+    "part-time" and "junior". Older profiles
     without it are guessed from the head of `role_pitch` (see `_role_sought`): an internship mentioned as
     background ("an engineer, after my internship at Acme") doesn't count, and `ask` is never read.
     """
-    looking_for = (profile.looking_for or "").strip().lower()
-    if looking_for:
-        return looking_for in ("internship", "either")
+    kinds = profile.looking_for or ()
+    if isinstance(kinds, str):  # a Profile built in code rather than by load_profile
+        kinds = (kinds,)
+    kinds = [str(kind).strip().lower() for kind in kinds if str(kind).strip()]
+    if kinds:
+        return "internship" in kinds
     return bool(_INTERN_SOUGHT.search(_role_sought(profile.role_pitch or "")))
 
 
