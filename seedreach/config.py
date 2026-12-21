@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     prospeo_api_key: str = ""
     tomba_api_key: str = ""
     tomba_secret_key: str = ""
+    # Guessed {first}@domain addresses checked with Tomba's Email Verifier per run (free plan: 50 a month,
+    # 10 a day). Only "valid" counts; the rest stay unverified. 0 turns the check off.
+    tomba_verify_per_run: int = 2
     snov_api_user_id: str = ""
     snov_api_user_secret: str = ""
     findymail_api_key: str = ""

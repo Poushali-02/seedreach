@@ -7,7 +7,8 @@ Every result carries a confidence:
   generic            hello@ / founders@ / team@ printed on the site
   pattern from site  the founder's name in the format the site's own addresses use (first.last@, first@)
   guess              {first}@domain with no evidence beyond an MX record; the pipeline does not draft these
-                     unless ALLOW_GUESSED_EMAILS is set
+                     unless ALLOW_GUESSED_EMAILS is set. With Tomba keys, up to TOMBA_VERIFY_PER_RUN guesses a run
+                     are checked with Tomba's Email Verifier first, and become "verified" when the mailbox exists.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ APOLLO_URL = "https://api.apollo.io/v1/people/match"
 HUNTER_URL = "https://api.hunter.io/v2/email-finder"
 PROSPEO_URL = "https://api.prospeo.io/enrich-person"
 TOMBA_URL = "https://api.tomba.io/v1/email-finder"
+TOMBA_VERIFY_URL = "https://api.tomba.io/v1/email-verifier"
 SNOV_TOKEN_URL = "https://api.snov.io/v1/oauth/access_token"
 SNOV_START_URL = "https://api.snov.io/v2/emails-by-domain-by-name/start"
 SNOV_RESULT_URL = "https://api.snov.io/v2/emails-by-domain-by-name/result"
@@ -122,6 +124,9 @@ class EmailFinder:
             ("findymail", settings.findymail_api_key),
         ) if key]
         self._snov_token = ""
+        # Tomba Email Verifier checks left this run, for guesses only (its free credits are few: ration them).
+        self.verify_left = max(0, settings.tomba_verify_per_run) \
+            if settings.tomba_api_key and settings.tomba_secret_key else 0
         # Domains whose founder asked a finder service not to process their data (Hunter's HTTP 451). For these,
         # find() stops: no other service, no address built from the site's format, no guess.
         self.opted_out: set[str] = set()
@@ -236,6 +241,33 @@ class EmailFinder:
             return None
         status = (data.get("verification") or {}).get("status")
         return self._trusted("tomba", data.get("email"), domain, status == "valid")
+
+    def _verify_guess(self, email: str, domain: str) -> Optional[EmailResult]:
+        """A guessed address, as "verified" when Tomba's Email Verifier says the mailbox exists ("valid").
+        accept_all, unknown and invalid stay unverified. Uses one of this run's `verify_left` checks; out of
+        credits, rate-limited or a bad key ends the checks for the run. Raises _OptedOut on HTTP 451."""
+        if self.verify_left <= 0:
+            return None
+        self.verify_left -= 1
+        try:
+            resp = self.client.get(TOMBA_VERIFY_URL, params={"email": email}, headers={
+                "X-Tomba-Key": self.settings.tomba_api_key, "X-Tomba-Secret": self.settings.tomba_secret_key})
+        except httpx.HTTPError as exc:
+            log.warning("Tomba verification failed: %s", exc)
+            return None
+        if resp.status_code == 451:  # the owner asked Tomba to withhold this address
+            raise _OptedOut("tomba")
+        if resp.status_code in (400, 401, 402, 403, 429):
+            self.verify_left = 0
+            log.warning("Tomba verification is off for this run (HTTP %s): %s", resp.status_code, resp.text[:160])
+            return None
+        if resp.status_code != 200:
+            return None
+        try:
+            checked = (resp.json().get("data") or {}).get("email") or {}
+        except (ValueError, AttributeError):
+            return None
+        return self._trusted("tomba", email, domain, checked.get("status") == "valid")
 
     def _snov(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
         """Snov's name + domain search: start it, then ask for the result a few times. Only "valid" counts."""
@@ -354,5 +386,13 @@ class EmailFinder:
         if generic:
             return EmailResult(generic[0], "mailto", "generic")
         if f and has_mx(domain):
-            return EmailResult(f"{f}@{domain}", "heuristic", GUESS)
+            guess = f"{f}@{domain}"
+            try:
+                if verified := self._verify_guess(guess, domain):
+                    return verified
+            except _OptedOut:
+                log.info("%s: the founder asked Tomba to withhold their address; not drafting", domain)
+                self.opted_out.add(domain)
+                return None
+            return EmailResult(guess, "heuristic", GUESS)
         return None

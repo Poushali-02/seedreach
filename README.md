@@ -111,6 +111,7 @@ cp .env.example .env                     # Windows: copy .env.example .env
 | `APOLLO_API_KEY` | empty | Optional. Apollo's person lookup is a paid-plan API, so most people leave it blank. |
 | `HUNTER_API_KEY` | empty | Optional. Hunter finds a founder address the site doesn't show. Free plan: 50 a month; a miss costs nothing. |
 | `PROSPEO_API_KEY`, `TOMBA_API_KEY` + `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID` + `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY` | empty | Optional. More finder services, tried after Hunter in this order. Free plans: about 25 to 100 lookups a month each; a miss costs nothing. |
+| `TOMBA_VERIFY_PER_RUN` | `2` | With Tomba keys: how many guessed `{first}@domain` addresses a run checks with Tomba's Email Verifier (free plan: 50 a month, 10 a day). Only a mailbox Tomba calls valid is drafted to. `0` turns it off. |
 | `FIRECRAWL_API_KEY` | empty | Optional ([firecrawl.dev](https://www.firecrawl.dev), free tier about 1,000 credits a month). Reads a site the plain scraper couldn't (blocked, or built by JavaScript); a readable site never uses it. |
 | `FIRECRAWL_PAGES_PER_RUN` | `20` | Most Firecrawl page reads in one run (1 credit each) |
 | `TAVILY_API_KEY` | empty | Optional ([tavily.com](https://tavily.com), free tier about 1,000 credits a month). When a homepage links no team or about page, searches the company's own site for one. Only pages on that site are read. |
@@ -331,7 +332,9 @@ notes across monorepo packages. Would love to connect.
   an address the service verified counts, except Findymail, whose results are labelled `found`; a service that
   says its key is wrong or its credits are used up is skipped for the rest of the run; when Hunter says the founder
   asked it not to process their data, nothing further is tried and the company is skipped), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
-  then a generic inbox (`hello@`). A bare `{first}@domain` guess is **not drafted**: the company is listed
+  then a generic inbox (`hello@`). With Tomba keys, a bare `{first}@domain` guess is first checked with Tomba's
+  Email Verifier, at most `TOMBA_VERIFY_PER_RUN` (2) a run since its free plan has 50 checks a month; when the
+  mailbox exists it counts as verified. Otherwise the guess is **not drafted**: the company is listed
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
   (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the
   site itself names them. For YC companies whose site names no founder, the founders listed on the

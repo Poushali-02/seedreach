@@ -519,6 +519,57 @@ def test_a_service_out_of_credits_is_skipped_and_the_next_one_tried(monkeypatch:
     assert name not in f.finders and "hunter" in f.finders  # only the one that refused is dropped
 
 
+TOMBA_ONLY = dict(tomba_api_key="t", tomba_secret_key="ts")
+
+
+def _verifier(status_or_code, monkeypatch, **keys):
+    """A finder with only Tomba: its Email Finder finds nothing, its Email Verifier answers `status_or_code`."""
+    verify = _r(status_or_code) if isinstance(status_or_code, int) else \
+        _r(data={"email": {"email": "ada@shiplog.dev", "status": status_or_code}})
+    f, seen = _services({"api.tomba.io/v1/email-finder": _r(data={}),
+                         "api.tomba.io/v1/email-verifier": verify}, monkeypatch, **{**TOMBA_ONLY, **keys})
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    return f, seen
+
+
+def test_a_guess_tomba_says_is_valid_becomes_verified(monkeypatch: pytest.MonkeyPatch):
+    f, seen = _verifier("valid", monkeypatch)
+    r = f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", [])
+    assert (r.email, r.source, r.confidence) == ("ada@shiplog.dev", "tomba", "verified") and not r.is_guess
+    assert seen[-1] == "api.tomba.io/v1/email-verifier" and f.verify_left == 1
+
+
+@pytest.mark.parametrize("status", ["accept_all", "unknown", "invalid", "disposable"])
+def test_a_guess_tomba_cant_confirm_stays_a_guess(monkeypatch: pytest.MonkeyPatch, status):
+    f, _ = _verifier(status, monkeypatch)
+    assert f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", []).is_guess
+
+
+def test_tomba_checks_are_rationed_per_run(monkeypatch: pytest.MonkeyPatch):
+    f, seen = _verifier("invalid", monkeypatch)  # default: 2 a run
+    for domain in ("a.dev", "b.dev", "c.dev"):
+        assert f.find(domain, "X", "Ada", "L", []).is_guess
+    assert sum("email-verifier" in s for s in seen) == 2
+    f, seen = _verifier("valid", monkeypatch, tomba_verify_per_run=0)
+    assert f.find("shiplog.dev", "S", "Ada", "L", []).is_guess and not any("email-verifier" in s for s in seen)
+    f, seen = _services({"api.hunter.io": _r(data={"email": None})}, monkeypatch, hunter_api_key="h")
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    assert f.verify_left == 0 and f.find("shiplog.dev", "S", "Ada", "L", []).is_guess  # no Tomba keys
+
+
+@pytest.mark.parametrize("code", [402, 429, 401])
+def test_tomba_verifier_out_of_credits_is_off_for_the_run(monkeypatch: pytest.MonkeyPatch, code):
+    f, seen = _verifier(code, monkeypatch, tomba_verify_per_run=5)
+    assert f.find("shiplog.dev", "S", "Ada", "L", []).is_guess
+    assert f.find("acme.dev", "A", "Bo", "K", []).is_guess
+    assert sum("email-verifier" in s for s in seen) == 1 and f.verify_left == 0
+
+
+def test_a_tomba_withheld_address_is_not_drafted(monkeypatch: pytest.MonkeyPatch):
+    f, _ = _verifier(451, monkeypatch)
+    assert f.find("shiplog.dev", "S", "Ada", "L", []) is None and f.opted_out == {"shiplog.dev"}
+
+
 # ---- scraper / sourcing parsing ---------------------------------------
 def test_short_email_always_includes_the_resume():
     with_cv = dataclasses.replace(PROFILE, resume="https://drive.example/cv.pdf")
