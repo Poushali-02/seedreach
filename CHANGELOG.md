@@ -5,6 +5,11 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Fixed
+- The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
+  `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
+  the README said it did, and offers `funding` as a source. It is pinned to v0.10.0.
+
 ## [0.10.0] - 2026-12-17
 
 More ways to reach a founder and more startups to find: email-finder services, optional crawlers, funding news,
