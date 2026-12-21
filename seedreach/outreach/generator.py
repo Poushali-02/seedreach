@@ -19,8 +19,76 @@ from seedreach.intelligence.extractor import CompanyProfile
 from seedreach.profile import Profile
 from seedreach.utils import display_name, strip_markdown
 
-DEFAULT_ASK = "Would you be open to a remote intern at {company}? I'd be glad to start with a short trial task."
+DEFAULT_ASK = "Would you be open to a quick chat about joining {company}?"
 _SENTENCE = re.compile(r"(.+?[.!?])(?=\s+[A-Z(\"']|\s*$)", re.S)
+_INTERN_RE = re.compile(r"\b(intern(ship)?s?|co-?op|apprentice(ship)?|trainee)\b", re.I)
+_LEGACY_INTERN_SUBJECT = "internship inquiry - {company}"
+# _INTERN_RE, except a past one: "an ex-intern turned engineer", "a former intern" don't ask for an internship
+_INTERN_SOUGHT = re.compile(r"(?<!ex-)(?<!former )" + _INTERN_RE.pattern, re.I)
+
+
+# Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
+# at Acme" or "a data engineer with internship experience". Only the words before this name the role sought.
+# The words must stand alone, so "work-from-home" or "full-time" never cut the pitch.
+_PITCH_BACKGROUND = re.compile(
+    r"[,;:]|\s[-–—]\s|(?<![\w-])(after|with|who|having|following|from|since|during|where|while|once|until|"
+    r"when|previously|formerly|including|plus|and\s+(?:previously|formerly|recently))(?![\w-])",
+    re.I,
+)
+_BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+
+
+def _role_sought(role_pitch: str) -> str:
+    """The head of `role_pitch`, which completes "I'd love to join Acme as ...": "a backend engineer, after my
+    internship at Shiplog" -> "a backend engineer". Bracketed asides are dropped first, so "a (remote) backend
+    intern" keeps its role and "an engineer (internship at Acme)" doesn't gain one."""
+    text = _BRACKETED.sub(" ", role_pitch)
+    match = _PITCH_BACKGROUND.search(text)
+    return text[: match.start()] if match else text
+
+
+def wants_internship(profile: Profile) -> bool:
+    """True when the candidate asks for an internship, co-op or apprenticeship.
+
+    `profile.looking_for` decides when set: "internship" or "either" is yes, "full-time" is no. Older profiles
+    without it are guessed from the head of `role_pitch` (see `_role_sought`): an internship mentioned as
+    background ("an engineer, after my internship at Acme") doesn't count, and `ask` is never read.
+    """
+    looking_for = (profile.looking_for or "").strip().lower()
+    if looking_for:
+        return looking_for in ("internship", "either")
+    return bool(_INTERN_SOUGHT.search(_role_sought(profile.role_pitch or "")))
+
+
+def matching_role(role: Optional[str], profile: Profile, *, internship_only: Optional[bool] = None) -> Optional[str]:
+    """Keep a job-board role unless it's an internship opening and the candidate isn't asking for an internship."""
+    if not role:
+        return None
+    is_intern = internship_only if internship_only is not None else bool(_INTERN_RE.search(role))
+    if is_intern and not wants_internship(profile):
+        return None
+    return role
+
+
+def _ask(profile: Profile, company_name: str) -> str:
+    """Use explicit ask, else derive the closing line from `profile.role_pitch` rather than assuming an intern."""
+    raw_ask = (profile.ask or "").strip()
+    if raw_ask:
+        return raw_ask.replace("{company}", company_name)
+    pitch = (profile.role_pitch or "").strip().rstrip(".")
+    if pitch and not any(c in pitch for c in "*#`"):
+        return f"I'd love to join {company_name} as {pitch}. Would you be open to a quick chat?"
+    return DEFAULT_ASK.replace("{company}", company_name)
+
+
+def _subject(profile: Profile, company_name: str, company_subject: Optional[str] = None) -> str:
+    """Use site subject when given; upgrade legacy internship default if candidate isn't seeking an internship."""
+    if company_subject:
+        return company_subject
+    raw = (profile.subject or "").strip()
+    if not raw or (raw.lower() == _LEGACY_INTERN_SUBJECT and not wants_internship(profile)):
+        return f"Joining {company_name}"
+    return raw.replace("{company}", company_name)
 
 
 @dataclass(frozen=True)
@@ -44,7 +112,7 @@ def _first_sentence(paragraph: str) -> str:
 def _links(profile: Profile, limit: int) -> list[str]:
     """Up to `limit` of portfolio, GitHub and LinkedIn, then the resume whenever it's set.
 
-    The resume is what an internship ask needs most, so it is never the link that gets cut.
+    The resume is always kept alongside links when present.
     """
     labelled = [("Portfolio", profile.portfolio), ("GitHub", profile.github), ("LinkedIn", profile.linkedin)]
     links = [f"{label}: {value}" for label, value in labelled if value][:limit]
@@ -71,7 +139,7 @@ def company_text(company: CompanyProfile) -> str:
 def _short(company: CompanyProfile, profile: Profile, name: str, greeting: str, role: str) -> list[str]:
     paragraphs = profile.projects_for(company.core_domain, company_text(company))
     proof = _first_sentence(paragraphs[0] if paragraphs else profile.experience)  # no projects: your experience
-    ask = (profile.ask or DEFAULT_ASK).replace("{company}", name)
+    ask = _ask(profile, name)
     return [
         greeting,
         company.personalized_hook,
@@ -84,7 +152,9 @@ def _short(company: CompanyProfile, profile: Profile, name: str, greeting: str, 
 
 def _long(company: CompanyProfile, profile: Profile, name: str, greeting: str, role: str) -> list[str]:
     signature = "\n".join(filter(None, [profile.name, profile.phone]))
-    pitch = f"I'm {profile.first_name}, {profile.intro}, and I'd love to join {name} as {profile.role_pitch}"
+    intro = (profile.intro or "").strip().rstrip(".")
+    role_pitch = (profile.role_pitch or "").strip().rstrip(".")
+    pitch = f"I'm {profile.first_name}, {intro}, and I'd love to join {name} as {role_pitch}."
     return [
         greeting,
         company.personalized_hook,
@@ -142,7 +212,7 @@ def generate_linkedin(company: CompanyProfile, profile: Profile, limit: int = 20
     if len(note) > limit:  # a very long name or a tiny limit: the bare minimum
         note = f"{greeting} {NOTE_ASK}"[:limit]
 
-    sections = _short(company, profile, name, greeting, _role_line(role))
+    sections = _short(company, profile, name, greeting, _role_line(matching_role(role, profile)))
     sections[0] = f"{greeting} thanks for connecting!"
     sections[-1] = profile.first_name  # a message, not a letter: no "Best," block
     message = "\n\n".join(s for s in sections if s) + "\n"
@@ -159,7 +229,7 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
     """
     name = display_name(company_name)
     first = strip_markdown(founder_name).split()[0] if founder_name and strip_markdown(founder_name) else ""
-    ask = (profile.ask or DEFAULT_ASK).replace("{company}", name)
+    ask = _ask(profile, name)
     sections = [
         f"Hi {first}," if first else f"Hi {name} team,",
         f"Following up on my email from {sent_at.day} {sent_at:%B}, in case it got buried. {ask}",
@@ -167,7 +237,7 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
         f"Thanks,\n{profile.name}",
     ]
     body = "\n\n".join(s for s in sections if s) + "\n"
-    original = subject or profile.subject.replace("{company}", name)
+    original = subject or _subject(profile, name)
     reply_subject = original if re.match(r"\s*re\s*:", original, re.I) else f"Re: {original}"
     _assert_plain_text(body)
     _assert_plain_text(reply_subject)
@@ -176,16 +246,15 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
 
 def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str] = None,
                    subject: Optional[str] = None) -> EmailDraft:
-    """`role`: an open internship read from the company's job board, named in the draft when given.
+    """`role`: an open role read from the company's job board, named in the draft when it matches the profile.
     `subject`: this company's own subject line (seedreach.intelligence.subject); else profile.subject."""
     name = display_name(company.company_name)
     first = strip_markdown(company.founder_first_name) if company.founder_first_name else ""
     greeting = f"Hi {first}," if first else f"Hi {name} team,"
     style = _long if profile.email_style == "long" else _short
-    sections = style(company, profile, name, greeting, _role_line(role))
+    sections = style(company, profile, name, greeting, _role_line(matching_role(role, profile)))
     body = "\n\n".join(s for s in sections if s) + "\n"
-    # this company's own subject when there is a usable one, else the profile's fixed one
-    subject = subject or profile.subject.replace("{company}", name)
+    subject = _subject(profile, name, subject)
     _assert_plain_text(body)
     _assert_plain_text(subject)
     return EmailDraft(subject=subject, body=body)

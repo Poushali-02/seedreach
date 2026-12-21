@@ -11,6 +11,8 @@ from typing import Any
 from seedreach.config import find_root
 
 _REQUIRED = ("name", "intro", "role_pitch", "experience", "stack")
+# The kinds of role a candidate can ask for (`looking_for`). Empty means not said: the engine guesses from role_pitch.
+LOOKING_FOR = ("internship", "full-time", "either")
 
 
 class ProfileError(Exception):
@@ -31,13 +33,16 @@ class Profile:
     linkedin: str = ""
     resume: str = ""
     phone: str = ""
-    subject: str = "Internship inquiry - {company}"
+    subject: str = "Joining {company}"
     closing: str = "If it would be useful, I'm happy to share more detail or jump on a short call."
     email_style: str = "short"  # "short": ~120 words, one project, one ask; "long": every section below
     ask: str = ""  # the short email's last line; may use {company}. Empty: a default ask
     # Your own topics, picked by words on the company's site rather than by the model:
     # {"Sports": ["sport", "cricket"]} uses projects["Sports"] when one of those words appears.
     keywords: dict[str, list[str]] = field(default_factory=dict)
+    # "internship", "full-time" or "either": decides whether intern openings are named and the old internship
+    # subject is kept. Empty: guessed from role_pitch (profiles written before this field existed).
+    looking_for: str = ""
 
     @property
     def first_name(self) -> str:
@@ -78,6 +83,12 @@ def load_profile(path: Path | None = None) -> Profile:
 
     if data.get("email_style", "short") not in ("short", "long"):
         raise ProfileError(f'"email_style" in {path.name} must be "short" or "long".')
+    if "looking_for" in data:  # null or "" means not said, like leaving it out
+        raw = data["looking_for"]
+        value = raw.strip().lower() if isinstance(raw, str) else ("" if raw is None else None)
+        if value not in ("", *LOOKING_FOR):
+            raise ProfileError(f'"looking_for" in {path.name} must be one of: {", ".join(LOOKING_FOR)}.')
+        data["looking_for"] = value
     projects = data.get("projects", {})  # only a missing key defaults: [] or null is a mistake, not "none"
     if not isinstance(projects, dict):
         raise ProfileError('"projects" must be an object: topic -> paragraphs (an "Other" entry is the fallback).')
