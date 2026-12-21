@@ -328,6 +328,8 @@ class EmailFinder:
     ) -> Optional[EmailResult]:
         """Best address in order: verified, the founder's own on the site, the founder's in the site's format,
         anyone's on the site, a generic inbox, then a bare guess."""
+        if domain in self.opted_out:  # asked earlier in this run: the answer stands
+            return None
         f, l = _slug(first or ""), _slug(last or "")
         if first and (result := self._apollo(domain, company, first, last)):
             return result

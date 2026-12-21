@@ -372,6 +372,9 @@ def test_a_hunter_opt_out_stops_the_search_for_that_company(monkeypatch: pytest.
     # an address the founder published on their own site is found before Hunter is asked
     assert f.find("acme.dev", "Acme", "Ada", "L", ["ada@acme.dev"]).source == "mailto"
     assert f.opted_out == {"shiplog.dev"}
+    # asked again in the same run, even with Hunter now off: still nothing
+    f.finders.remove("hunter")
+    assert f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", site) is None
 
 
 def test_services_are_tried_in_order_until_one_verifies(monkeypatch: pytest.MonkeyPatch):
@@ -1370,6 +1373,7 @@ def test_a_founder_who_opted_out_of_a_finder_is_skipped_and_not_listed(tmp_path:
     r = pipe.process("https://useshiplog.com", "hn")
     assert r.outcome == "skipped" and "asked an email-finder service not to process their data" in r.detail
     assert pipe.db.needs_contact() == []  # not offered as someone to reach another way
+    assert r.linkedin is None and pipe.db.linkedin_texts() == []  # and no LinkedIn note for them
 
 
 def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):
