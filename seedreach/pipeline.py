@@ -28,7 +28,7 @@ from seedreach.sourcing.internship_lists import list_openings
 from seedreach.sourcing.job_alerts import AlertJob, gmail_query, jobs_in
 from seedreach.sourcing.launch_hn import LaunchHNProvider
 from seedreach.sourcing.product_hunt import ProductHuntProvider
-from seedreach.sourcing.yc_directory import YCDirectoryProvider, yc_founders
+from seedreach.sourcing.yc_directory import YCDirectoryProvider, match_founder, yc_founder_profiles
 from seedreach.trace import Trace, name_in_text
 from seedreach.followups import FollowUp, draft_followups
 from seedreach.tracker import Change, update_stages
@@ -67,6 +67,7 @@ class Result:
     role_posted: Optional[date] = None  # when that opening was first posted, if the board says
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
     linkedin: Optional[LinkedInText] = None  # a note and message for the founder, when one is named (#20)
+    founder_linkedin: Optional[str] = None  # the founder's LinkedIn profile, from their YC page (YC leads only)
 
 
 @dataclass
@@ -89,6 +90,7 @@ class Finding:
     linkedin: Optional[LinkedInText] = None
     subject: Optional[str] = None  # this company's own subject line; None: the email uses profile.subject
     role_is_internship: Optional[bool] = None
+    founder_linkedin: Optional[str] = None  # the founder's LinkedIn profile, from their YC page (YC leads only)
 
     def to_dict(self) -> dict[str, object]:
         """Plain JSON-ready data, for callers outside Python's type system (an MCP tool result, say)."""
@@ -97,7 +99,7 @@ class Finding:
             "company": self.company.company_name, "summary": self.company.one_line_summary,
             "core_domain": self.company.core_domain, "stage": self.company.stage,
             "hook": self.company.personalized_hook, "subject_line": self.subject,
-            "founder": self.founder,
+            "founder": self.founder, "founder_linkedin": self.founder_linkedin,
             "email": self.email.email, "email_source": self.email.source, "email_confidence": self.email.confidence,
             "role": self.role, "role_is_internship": self.role_is_internship, "apply_url": self.apply_url,
             "role_posted": self.role_posted.isoformat() if self.role_posted else None, "size": self.size,
@@ -328,15 +330,19 @@ class Pipeline:
             company = company.model_copy(update={"founder_first_name": None, "founder_last_name": None})
 
         founder = " ".join(p for p in (company.founder_first_name, company.founder_last_name) if p) or None
-        if founder is None and (page_url := self.founder_pages.get(domain)):
-            # the site names no founder, but YC lists them: reach that person instead of a team inbox
-            listed = yc_founders(page_url, self.yc_client)
-            if listed:
-                founder = listed[0][0]
+        founder_linkedin = None
+        if page_url := self.founder_pages.get(domain):
+            listed = yc_founder_profiles(page_url, self.yc_client)
+            if founder is None and listed:
+                # the site names no founder, but YC lists them: reach that person instead of a team inbox
+                founder, founder_linkedin = listed[0].name, listed[0].linkedin
                 first, _, last = founder.partition(" ")
                 company = company.model_copy(update={"founder_first_name": first,
                                                       "founder_last_name": last or None})
-                self._record("INFO", domain, f"founder from YC: {founder} ({listed[0][1] or 'founder'})")
+                self._record("INFO", domain, f"founder from YC: {founder} ({listed[0].title or 'founder'})")
+            elif founder and (same := match_founder(founder, listed)):
+                # the site's founder is on YC too: only their LinkedIn link is taken, never a different name
+                founder_linkedin = same.linkedin
 
         # an open internship matters most when there's no good address to write to, so read the job
         # board before the email checks: skipped companies keep their apply link too
@@ -358,12 +364,15 @@ class Pipeline:
         linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role)
                     if self.settings.linkedin_note_max > 0 else None)
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
-                     role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin)
+                     role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
+                     founder_linkedin=founder_linkedin)
 
         def skip(reason: str) -> Result:
             result = self._skip(domain, url, source, reason, company_name=company.company_name, founder_name=founder)
-            if linkedin and not self.dry_run:  # after the company's row is written, so the UPDATE finds it
-                self.db.save_linkedin(domain, linkedin.note, linkedin.message)
+            if not self.dry_run:  # after the company's row is written, so the UPDATE finds it
+                if linkedin:
+                    self.db.save_linkedin(domain, linkedin.note, linkedin.message)
+                self.db.save_founder_linkedin(domain, founder_linkedin)
             return replace(result, **about)
 
         with trace.timed("email"):
@@ -377,7 +386,8 @@ class Pipeline:
                                 "their data", company_name=company.company_name, founder_name=founder)
             if not self.dry_run:  # and clear one saved on an earlier run (a `target --force` retry)
                 self.db.save_linkedin(domain, None, None)
-            return replace(result, **{**about, "linkedin": None})
+                self.db.save_founder_linkedin(domain, None)
+            return replace(result, **{**about, "linkedin": None, "founder_linkedin": None})
         if email is None:
             return skip("no founder email found")
         trace.email_source = f"{email.source} ({email.confidence})"
@@ -399,7 +409,7 @@ class Pipeline:
         trace.output_tokens = (trace.output_tokens or 0) + usage.output_tokens
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
                        role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
-                       subject=subject, role_is_internship=role_is_internship)
+                       subject=subject, role_is_internship=role_is_internship, founder_linkedin=founder_linkedin)
 
     def draft(self, found: Finding, trace: Optional[Trace] = None) -> Result:
         """Write the email for a Finding and save it as a Gmail draft (only prints it on a dry run)."""
@@ -409,7 +419,7 @@ class Pipeline:
         domain, email, role_note = found.domain, found.email, found.note()
         about = dict(company=found.company.company_name, founder=found.founder, role=found.role,
                      apply_url=found.apply_url, role_posted=found.role_posted, size=found.size,
-                     linkedin=found.linkedin)
+                     linkedin=found.linkedin, founder_linkedin=found.founder_linkedin)
         # research may have run a while ago (or twice): check "never contact anyone twice" again before Gmail
         if self.db.status_of(domain) == "drafted":
             return Result(domain, "duplicate", "already drafted")
@@ -435,6 +445,7 @@ class Pipeline:
         )
         if found.linkedin:  # after the company's row is written, so the UPDATE finds it
             self.db.save_linkedin(domain, found.linkedin.note, found.linkedin.message)
+        self.db.save_founder_linkedin(domain, found.founder_linkedin)
         self._record("INFO", domain, f"drafted to {email.email} via {email.source}{role_note}")
         return Result(domain, "drafted", f"{email.source}: {email.confidence}{role_note}", draft, email.email,
                       **about)

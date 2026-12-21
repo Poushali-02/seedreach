@@ -1020,14 +1020,95 @@ def test_yc_founder_turns_a_team_inbox_into_needs_contact(tmp_path: Path, monkey
     pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(
         update={"founder_first_name": None, "founder_last_name": None})
     pipe.finder = NS(find=lambda *a: EmailResult("hello@useshiplog.com", "mailto", "generic"))
-    monkeypatch.setattr(pipeline, "yc_founders", lambda url, client: [("Aniket Gupta", "Founder/CEO")])
+    from seedreach.sourcing.yc_directory import YCFounder
+    monkeypatch.setattr(pipeline, "yc_founder_profiles",
+                        lambda url, client: [YCFounder("Aniket Gupta", "Founder/CEO", "https://www.linkedin.com/in/aniket/")])
     pipe.founder_pages = {"useshiplog.com": "https://www.ycombinator.com/companies/shiplog"}
     r = pipe.process("https://useshiplog.com", "yc")
     assert r.outcome == "skipped" and r.founder == "Aniket Gupta"
     assert r.detail.startswith("needs contact: only a generic inbox (hello@useshiplog.com); reach Aniket Gupta")
+    assert r.founder_linkedin == "https://www.linkedin.com/in/aniket/"
+    (row,) = pipe.db.needs_contact()
+    assert row["founder_linkedin"] == "https://www.linkedin.com/in/aniket/"
 
     pipe.founder_pages = {}  # not a YC lead: the team inbox is drafted as before ("Hi Shiplog team,")
     assert pipe.process("https://useshiplog2.com", "hn").outcome == "drafted"
+
+
+def test_yc_founder_profiles_keep_only_linkedin_profiles():
+    import html as html_mod
+    import json as json_mod
+    import httpx
+    from seedreach.sourcing.yc_directory import YCFounder, linkedin_profile, yc_founder_profiles, yc_founders
+
+    props = {"props": {"company": {"founders": [
+        {"full_name": "Grace Hopper", "title": "Founder", "linkedin_url": "https://www.linkedin.com/company/shiplog"},
+        {"full_name": "Ada Lovelace", "title": "Founder/CEO", "has_email": True,
+         "linkedin_url": "http://in.linkedin.com/in/ada-lovelace?trk=yc"}]}}}
+    page = f'<div data-page="{html_mod.escape(json_mod.dumps(props))}"></div>'
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page)))
+    url = "https://www.ycombinator.com/companies/shiplog"
+    assert yc_founder_profiles(url, client) == [
+        YCFounder("Ada Lovelace", "Founder/CEO", "https://www.linkedin.com/in/ada-lovelace/"),  # one plain form
+        YCFounder("Grace Hopper", "Founder", None)]  # a company page is not the founder
+    assert yc_founders(url, client) == [("Ada Lovelace", "Founder/CEO"), ("Grace Hopper", "Founder")]  # unchanged
+    for bad in (None, "", "https://evil.example/in/ada", "https://www.linkedin.com/search/results/people/?k=a"):
+        assert linkedin_profile(bad) is None
+
+
+def test_match_founder_needs_one_clear_match():
+    from seedreach.sourcing.yc_directory import YCFounder, match_founder
+
+    team = [YCFounder("Ada Lovelace", "CEO", "https://www.linkedin.com/in/ada/"),
+            YCFounder("Ada Byron", "CTO", "https://www.linkedin.com/in/byron/"),
+            YCFounder("Grace Hopper", "COO")]
+    assert match_founder("ada lovelace", team) == team[0]
+    assert match_founder("Grace", team) == team[2]
+    assert match_founder("Ada", team) is None  # two Adas: a search beats a link to the wrong person
+    assert match_founder("Alan Turing", team) is None and match_founder("", team) is None
+
+
+def test_site_named_founder_gets_their_yc_linkedin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import seedreach.pipeline as pipeline
+    from seedreach.sourcing.yc_directory import YCFounder
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")  # the site names Ada
+    monkeypatch.setattr(pipeline, "yc_founder_profiles", lambda url, client: [
+        YCFounder("Grace Hopper", "CEO", "https://www.linkedin.com/in/grace/"),
+        YCFounder("Ada Lovelace", "CTO", "https://www.linkedin.com/in/ada/")])
+    pipe.founder_pages = {"useshiplog.com": "https://www.ycombinator.com/companies/shiplog"}
+    r = pipe.process("https://useshiplog.com", "yc")
+    assert r.outcome == "drafted" and r.founder == "Ada"  # the site's founder is kept, not YC's CEO
+    assert r.founder_linkedin == "https://www.linkedin.com/in/ada/"
+    (row,) = pipe.db.linkedin_texts("useshiplog.com")
+    assert row["founder_linkedin"] == "https://www.linkedin.com/in/ada/"
+
+    (tmp_path / "hn").mkdir()
+    other = _traced_pipeline(tmp_path / "hn", "Shiplog was started by Ada.")
+    assert other.process("https://useshiplog.com", "hn").founder_linkedin is None  # not a YC lead
+
+
+def test_digest_and_cli_link_the_founder_profile_when_known(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from rich.console import Console
+    from typer.testing import CliRunner
+
+    import main
+    from seedreach.digest import build_digest
+    from seedreach.pipeline import Result
+
+    profile = "https://www.linkedin.com/in/ada/"
+    reach = Result("useshiplog.com", "skipped", "needs contact: guessed ada@useshiplog.com, not verified",
+                   company="Shiplog", founder="Ada Lovelace", founder_linkedin=profile)
+    assert f"Ada Lovelace, [LinkedIn profile]({profile})" in build_digest([reach])
+
+    db = Database(tmp_path / "t.db")
+    db.mark_skipped("useshiplog.com", "https://useshiplog.com", "yc", reach.detail,
+                    company_name="Shiplog", founder_name="Ada Lovelace")
+    db.save_founder_linkedin("useshiplog.com", profile)
+    monkeypatch.setattr(main, "_db", lambda: db)
+    monkeypatch.setattr(main, "console", Console(width=250, color_system=None))
+    out = CliRunner().invoke(main.app, ["status"]).output
+    assert profile in out and "search/results/people" not in out
 
 
 # ---- CLI ---------------------------------------------------------------
@@ -1793,6 +1874,14 @@ def test_generic_inbox_without_a_named_founder(tmp_path: Path):
     never = _inbox_pipeline(tmp_path, "n", unnamed, "hello@useshiplog.com", "never")
     r = never.process("https://useshiplog.com", "hn")
     assert r.outcome == "skipped" and r.detail == "needs contact: only a generic inbox (hello@useshiplog.com)"
+
+
+def test_founder_linkedin_link_prefers_the_profile():
+    from seedreach.utils import founder_linkedin_link
+
+    assert founder_linkedin_link("https://www.linkedin.com/in/ada/", "Ada") == "https://www.linkedin.com/in/ada/"
+    assert founder_linkedin_link(None, "Ada", "Shiplog") == (
+        "https://www.linkedin.com/search/results/people/?keywords=Ada+Shiplog")
 
 
 def test_linkedin_people_search_link():

@@ -11,7 +11,7 @@ import html
 import json
 import logging
 import re
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, NamedTuple, Optional
 
 import httpx
 
@@ -102,10 +102,31 @@ class YCDirectoryProvider(BaseSourcingProvider):
             )
 
 
-def yc_founders(page_url: str, client: httpx.Client) -> list[tuple[str, str]]:
-    """[(name, title)] from a company's YC page, CEO first; [] if the page can't be read. Never raises.
+class YCFounder(NamedTuple):
+    """One founder as the company's public YC page lists them."""
+    name: str
+    title: str
+    linkedin: Optional[str] = None  # https://www.linkedin.com/in/<slug>/, or None when YC has none
 
-    YC pages embed their data as JSON in a `data-page` attribute; the founders are under props.company.
+
+_LINKEDIN_PROFILE = re.compile(r"^https?://(?:[a-z]{2,3}\.)?linkedin\.com/in/([^/?#\s]+)/?(?:[?#].*)?$", re.I)
+
+
+def linkedin_profile(url: object) -> Optional[str]:
+    """A LinkedIn profile link in one plain form (https://www.linkedin.com/in/<slug>/), or None for anything else.
+
+    Only personal profiles (/in/) pass: a company page, a search or a link to another site is not a founder.
+    """
+    match = _LINKEDIN_PROFILE.match(str(url or "").strip())
+    return f"https://www.linkedin.com/in/{match.group(1)}/" if match else None
+
+
+def yc_founder_profiles(page_url: str, client: httpx.Client) -> list[YCFounder]:
+    """The founders on a company's YC page, CEO first, with their LinkedIn profile when YC lists one.
+
+    [] if the page can't be read. Never raises. YC pages embed their data as JSON in a `data-page`
+    attribute; the founders are under props.company. The page says whether YC holds an email for a founder
+    (`has_email`) but never shows the address, so there is none to read here.
     """
     try:
         resp = client.get(page_url)
@@ -119,5 +140,26 @@ def yc_founders(page_url: str, client: httpx.Client) -> list[tuple[str, str]]:
     for f in ((props.get("company") or {}).get("founders") or []):
         name = strip_markdown(str(f.get("full_name") or "")).strip()
         if name:
-            founders.append((name, str(f.get("title") or "")))
-    return sorted(founders, key=lambda f: "ceo" not in f[1].lower())
+            founders.append(YCFounder(name, str(f.get("title") or ""), linkedin_profile(f.get("linkedin_url"))))
+    return sorted(founders, key=lambda f: "ceo" not in f.title.lower())
+
+
+def yc_founders(page_url: str, client: httpx.Client) -> list[tuple[str, str]]:
+    """[(name, title)] from a company's YC page, CEO first; [] if the page can't be read. Never raises.
+
+    Kept for callers that unpack pairs; yc_founder_profiles also gives each founder's LinkedIn profile.
+    """
+    return [(f.name, f.title) for f in yc_founder_profiles(page_url, client)]
+
+
+def match_founder(name: str, founders: list[YCFounder]) -> Optional[YCFounder]:
+    """The one YC founder whose name contains every word of `name` (case ignored); None if none or several.
+
+    So "Ada" or "Ada Lovelace" from the company's site finds "Ada Lovelace" on YC, but "Ada" matches nobody
+    when two founders are called Ada: a LinkedIn link to the wrong person is worse than a search.
+    """
+    words = set(name.lower().split())
+    if not words:
+        return None
+    hits = [f for f in founders if words <= set(f.name.lower().split())]
+    return hits[0] if len(hits) == 1 else None

@@ -102,6 +102,10 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         "UPDATE companies SET reply_alerted_at = COALESCE(briefed_at, replied_at) WHERE replied_at IS NOT NULL",
         "UPDATE companies SET reply_brief = NULL, briefed_at = NULL WHERE reply_brief NOT LIKE '{%'",
     ),
+    # 6. the founder's LinkedIn profile, from their YC page (YC leads only; NULL = search by name instead)
+    (
+        "ALTER TABLE companies ADD COLUMN founder_linkedin TEXT",
+    ),
 )
 
 # After the draft, in order. "draft gone" = the draft left Drafts but no sent copy was found (no read access,
@@ -280,7 +284,7 @@ class Database:
         """Companies skipped only because no trustworthy address was found, newest first."""
         with self._conn() as conn:
             return conn.execute(
-                "SELECT domain, company_name, founder_name, reason FROM companies "
+                "SELECT domain, company_name, founder_name, founder_linkedin, reason FROM companies "
                 "WHERE status = 'skipped' AND reason LIKE 'needs contact%' ORDER BY updated_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
@@ -366,9 +370,15 @@ class Database:
             conn.execute("UPDATE companies SET linkedin_note = ?, linkedin_message = ? WHERE domain = ?",
                          (note, message, domain))
 
+    def save_founder_linkedin(self, domain: str, url: Optional[str]) -> None:
+        """Store the founder's LinkedIn profile link for a company; None clears it."""
+        with self._conn() as conn:
+            conn.execute("UPDATE companies SET founder_linkedin = ? WHERE domain = ?", (url, domain))
+
     def linkedin_texts(self, domain: str = "", limit: int = 10) -> list[sqlite3.Row]:
         """Companies with a LinkedIn note, newest first; one company when `domain` is given."""
-        sql = ("SELECT domain, company_name, founder_name, status, reason, linkedin_note, linkedin_message "
+        sql = ("SELECT domain, company_name, founder_name, founder_linkedin, status, reason, linkedin_note, "
+               "linkedin_message "
                "FROM companies WHERE linkedin_note IS NOT NULL")
         with self._conn() as conn:
             if domain:

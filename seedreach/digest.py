@@ -3,14 +3,15 @@ and the LinkedIn note and after-accept message for each named founder, ready to 
 
 `python main.py run --digest digest.md` writes it as Markdown. The scheduled-runs template posts it as a
 comment on a GitHub issue, so it reaches you through GitHub's mobile notifications. It never contains
-email addresses, only company names, roles, public apply links, LinkedIn search links and LinkedIn text.
+email addresses, only company names, roles, public apply links, LinkedIn links (the founder's profile for YC
+companies, a search otherwise) and LinkedIn text.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Iterable, Sequence
 
-from seedreach.utils import linkedin_people_search
+from seedreach.utils import founder_linkedin_link
 
 if TYPE_CHECKING:  # pragma: no cover
     from seedreach.pipeline import Result
@@ -30,10 +31,15 @@ def _quote(text: str) -> list[str]:
     return [f"> {line}" if line else ">" for line in text.strip().splitlines()]
 
 
+def _find(r: "Result") -> str:
+    """A link to the founder: their profile when YC lists it, else a LinkedIn search by name and company."""
+    link = founder_linkedin_link(r.founder_linkedin, r.founder or "", r.company or "")
+    return f"[{'LinkedIn profile' if r.founder_linkedin else 'find on LinkedIn'}]({link})"
+
+
 def _linkedin(r: "Result") -> list[str]:
     """The note to paste when connecting, and the message for later, folded so the digest stays short."""
-    link = linkedin_people_search(r.founder or "", r.company or "")
-    return [f"{_name(r)}: {r.founder}, [find on LinkedIn]({link})", "", *_quote(r.linkedin.note), "",
+    return [f"{_name(r)}: {r.founder}, {_find(r)}", "", *_quote(r.linkedin.note), "",
             "<details><summary>After they accept</summary>", "", *_quote(r.linkedin.message), "", "</details>", ""]
 
 
@@ -74,8 +80,7 @@ def build_digest(results: Iterable["Result"], *, dry_run: bool = False,
         lines.append("### Reach the founder on LinkedIn")
         lines.append("Only a generic or guessed address was found, so no draft was made.")
         for r in reach:
-            lines.append(f"- {_name(r)}: {r.founder}, [find on LinkedIn]({linkedin_people_search(r.founder, r.company or '')})"
-                         f"{_size(r)}")
+            lines.append(f"- {_name(r)}: {r.founder}, {_find(r)}{_size(r)}")
         lines.append("")
     if drafts:
         lines.append("### Drafts to review in Gmail")

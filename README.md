@@ -277,7 +277,10 @@ notes across monorepo packages. Would love to connect.
 - **On your phone:** with scheduled runs, the digest comment on GitHub has a *LinkedIn notes* section:
   each founder's LinkedIn link, the note to copy, and the after-accept message folded underneath. No laptop
   needed.
-- On your computer, `python main.py linkedin` lists the latest notes with a LinkedIn search link to each founder;
+- **The link to each founder:** for a YC company, the founder's own LinkedIn profile from the company's public YC
+  page (when the site names a founder, only if exactly one YC founder has that name). Otherwise, and when YC lists
+  no profile, a LinkedIn people search by name and company.
+- On your computer, `python main.py linkedin` lists the latest notes with that link to each founder;
   `python main.py linkedin <domain>` adds the after-accept message.
 
 ## How it works
@@ -338,13 +341,15 @@ notes across monorepo packages. Would love to connect.
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
   (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the
   site itself names them. For YC companies whose site names no founder, the founders listed on the
-  company's YC page are used instead (the CEO first).
+  company's YC page are used instead (the CEO first). That page also gives the founder's LinkedIn profile,
+  which `status`, `linkedin` and the digest link to. It never shows their email: YC only says whether it
+  holds one, and shows the address to signed-in users of Work at a Startup, which seedreach doesn't use.
 - **Support inboxes are never drafted to**: addresses like `refunds@`, `loansupport@`, `billing@`,
   `customercare@` or `support@` reach a help desk, not a founder, so they're ignored even when they're the
   only address on the site.
 - **Generic inboxes**: when the site names a founder but the only address is a generic one (`hello@`,
   `info@`, `contact@`, `team@`), the company goes under *Needs a contact* instead of being drafted, because
-  those inboxes rarely reach the founder. `status` lists the founder with a LinkedIn search link, so you can
+  those inboxes rarely reach the founder. `status` lists the founder with a LinkedIn link (their profile for YC companies, else a search), so you can
   reach them directly. Without a named founder, the generic inbox is still drafted ("Hi Acme team,").
   `founders@` always counts as the founders' own. `GENERIC_INBOX=always` restores the old behaviour, and
   `GENERIC_INBOX=never` never drafts to one.
