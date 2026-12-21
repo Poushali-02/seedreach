@@ -5,6 +5,15 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Added
+- **Startup Chronicle** (`startupchronicle.in/feed/`) is a new funding-news feed, counted as `India`.
+- **Internship lists on GitHub** (`INTERNSHIP_LISTS`, off by default): openings from community lists such as
+  `SimplifyJobs/Summer2027-Internships` are listed in the run digest under *From internship lists*, each once,
+  filtered by age (`INTERNSHIP_LIST_DAYS`), location (`INTERNSHIP_LIST_REGIONS`) and capped per run
+  (`INTERNSHIP_LIST_MAX`). They don't become drafts. `seedreach.sourcing.internship_lists.list_openings()` is a
+  plain function for callers without Gmail, and `Pipeline.listed_internships()` records what was listed.
+- `build_digest(..., listed=...)` and `build_summary(results, alert_count, listed_count)` take the new openings.
+
 ## [0.10.1] - 2026-12-21
 
 A founder who opted out of Hunter is no longer reached another way.

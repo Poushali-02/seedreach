@@ -25,7 +25,7 @@ JOB_BOARD_HOSTS = (
 NEWS_HOSTS = (
     "techcrunch.com", "mercurynews.com", "forbes.com", "businessinsider.com", "theverge.com", "wired.com",
     "venturebeat.com", "bloomberg.com", "reuters.com", "yourstory.com", "inc42.com", "economictimes.com",
-    "medium.com", "substack.com", "entrackr.com",
+    "medium.com", "substack.com", "entrackr.com", "startupchronicle.in",
 )
 INVESTOR_HOSTS = (
     "sequoiacap.com", "a16z.com", "andreessenhorowitz.com", "accel.com", "matrixpartners.in",

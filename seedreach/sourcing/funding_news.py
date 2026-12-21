@@ -1,4 +1,4 @@
-"""Source leads from startup funding news: TechCrunch, Inc42 and Entrackr.
+"""Source leads from startup funding news: TechCrunch, Inc42, Entrackr and Startup Chronicle.
 
 A startup that just raised a round is usually hiring. This source reads each feed, keeps the items whose
 title announces a raise, checks robots.txt, and takes the startup's own website from the article body.
@@ -28,10 +28,12 @@ FEEDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("https://techcrunch.com/category/startups/feed/", ()),
     ("https://inc42.com/feed/", ("India",)),
     ("https://entrackr.com/rss", ("India",)),
+    # Its own funding category feed is empty; the main feed carries the funding news.
+    ("https://startupchronicle.in/feed/", ("India",)),
 )
 
 # The article text, without the site's header, menus, sidebar and footer. Checked in order:
-# TechCrunch and Inc42 use WordPress's `.entry-content`; Entrackr's text sits in `#article-content-section`.
+# TechCrunch, Inc42 and Startup Chronicle use WordPress's `.entry-content`; Entrackr's text sits in `#article-content-section`.
 BODY_SELECTORS = (".entry-content", "#article-content-section", "article")
 
 MAX_REDIRECTS = 5

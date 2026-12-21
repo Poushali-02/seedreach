@@ -32,6 +32,7 @@ def test_feed_urls():
     urls = [url for url, _ in FEEDS]
     assert "https://entrackr.com/rss" in urls  # /feed/ answers 404
     assert dict(FEEDS)["https://inc42.com/feed/"] == ("India",)
+    assert dict(FEEDS)["https://startupchronicle.in/feed/"] == ("India",)
     assert dict(FEEDS)["https://techcrunch.com/category/startups/feed/"] == ()
 
 
@@ -242,7 +243,7 @@ def test_regions_come_from_the_feed():
 
 def test_preferred_regions_feeds_come_first():
     assert feeds_for("") == list(FEEDS)
-    assert [regions for _, regions in feeds_for("India")] == [("India",), ("India",), ()]
+    assert [regions for _, regions in feeds_for("India")] == [("India",), ("India",), ("India",), ()]
 
 
 def test_an_unreachable_feed_is_skipped():

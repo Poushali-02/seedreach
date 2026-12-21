@@ -24,6 +24,7 @@ from seedreach.profile import load_profile
 from seedreach.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
 from seedreach.sourcing.funding_news import FundingNewsProvider
 from seedreach.sourcing.hacker_news import HackerNewsProvider
+from seedreach.sourcing.internship_lists import list_openings
 from seedreach.sourcing.job_alerts import AlertJob, gmail_query, jobs_in
 from seedreach.sourcing.launch_hn import LaunchHNProvider
 from seedreach.sourcing.product_hunt import ProductHuntProvider
@@ -469,6 +470,27 @@ class Pipeline:
         # always said, so "nothing new" can be told apart from "mail was never read"
         log.info("Job alerts: read %d email(s) from the last %d day(s): %d opening(s), %d kept, %d new",
                  len(emails), self.settings.job_alert_days, len(every), len(jobs), len(new))
+        return new
+
+    def listed_internships(self) -> list[AlertJob]:
+        """New openings from the GitHub internship lists in INTERNSHIP_LISTS (empty when unset), at most
+        INTERNSHIP_LIST_MAX. Needs no Gmail, so research-only pipelines can call it too. Never fails a run.
+        """
+        s = self.settings
+        if not s.internship_lists.strip():
+            return []
+        jobs = list_openings(self.yc_client, s.internship_lists, max_age_days=s.internship_list_days,
+                             regions=s.internship_list_regions)
+        new: list[AlertJob] = []
+        for job in jobs:
+            if s.internship_list_max and len(new) >= s.internship_list_max:
+                break
+            if self.dry_run:  # record nothing, so the next real run still lists these
+                if not self.db.alert_job_seen(job.apply_url):
+                    new.append(job)
+            elif self.db.add_alert_job(job.portal, job.company, job.role, job.apply_url, job.location):
+                new.append(job)
+        log.info("Internship lists: %d opening(s) kept, %d new", len(jobs), len(new))
         return new
 
     def run(self, limit: int, source: str = "all", on_result: Optional[Reporter] = None) -> list[Result]:

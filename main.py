@@ -145,15 +145,20 @@ def run(
         console.print(f"\n[bold]{len(alerts)} new from your job alerts[/bold] (apply yourself; no draft is made)")
         for a in alerts:
             console.print(f"  {a.company}: {a.role}{', ' + a.location if a.location else ''}  [dim]{a.apply_url}[/dim]")
+    listed = pipe.listed_internships()  # empty unless INTERNSHIP_LISTS is set
+    if listed:
+        console.print(f"\n[bold]{len(listed)} new from internship lists[/bold] (apply yourself; no draft is made)")
+        for a in listed:
+            console.print(f"  {a.company}: {a.role}{', ' + a.location if a.location else ''}  [dim]{a.apply_url}[/dim]")
     if not dry_run:
         _print_changes(pipe.track())
         _reply_alerts(pipe.db, lambda: (pipe.scraper, pipe.extractor), lambda: pipe.profile, briefs)
         _print_followups(pipe.follow_up())
     if digest is not None:  # written even when empty, so a scheduler can tell "nothing new" from "didn't run"
-        digest.write_text(build_digest(results, dry_run=dry_run, alerts=alerts), encoding="utf-8")
+        digest.write_text(build_digest(results, dry_run=dry_run, alerts=alerts, listed=listed), encoding="utf-8")
     counts = _summary(results, dry_run)
     if not dry_run:  # before the exit below, so a failed run still reports
-        send_summary(build_summary(results, len(alerts)), get_settings())
+        send_summary(build_summary(results, len(alerts), len(listed)), get_settings())
     _run_stats(pipe.traces)
     if counts["error"] and not counts["drafted"]:
         raise typer.Exit(1)  # every attempt failed (LLM or Gmail outage): let schedulers flag the run

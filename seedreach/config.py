@@ -152,6 +152,13 @@ class Settings(BaseSettings):
     linkedin_note_max: int = 200
     # Keep only titles that say intern/internship/new grad/co-op. 0 keeps every role the portal sent.
     job_alert_internships_only: bool = True
+    # Internship lists on GitHub (comma-separated `owner/name`, e.g. SimplifyJobs/Summer2027-Internships):
+    # `run` lists their new openings in the digest with apply links, like job alerts. Empty turns it off.
+    internship_lists: str = ""
+    internship_list_days: int = 7  # only openings posted this many days ago or less; 0 for any age
+    # Only openings whose location names one of these (comma-separated, e.g. "India, Remote"); empty keeps all
+    internship_list_regions: str = ""
+    internship_list_max: int = 20  # at most this many new openings per run; 0 for no limit
     # Optional run summary after `run` to Telegram and/or Discord (company names and counts only);
     # unset means no message
     telegram_bot_token: str = ""
