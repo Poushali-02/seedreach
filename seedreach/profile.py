@@ -11,8 +11,9 @@ from typing import Any
 from seedreach.config import find_root
 
 _REQUIRED = ("name", "intro", "role_pitch", "experience", "stack")
-# The kinds of role a candidate can ask for (`looking_for`). Empty means not said: the engine guesses from role_pitch.
-LOOKING_FOR = ("internship", "full-time", "either")
+# The kinds of role a candidate can ask for (`looking_for`, one or more). None given means not said: the engine
+# guesses from role_pitch. "junior" is an entry-level full-time role; only "internship" asks for intern openings.
+LOOKING_FOR = ("internship", "full-time", "part-time", "junior")
 
 
 class ProfileError(Exception):
@@ -40,9 +41,9 @@ class Profile:
     # Your own topics, picked by words on the company's site rather than by the model:
     # {"Sports": ["sport", "cricket"]} uses projects["Sports"] when one of those words appears.
     keywords: dict[str, list[str]] = field(default_factory=dict)
-    # "internship", "full-time" or "either": decides whether intern openings are named and the old internship
-    # subject is kept. Empty: guessed from role_pitch (profiles written before this field existed).
-    looking_for: str = ""
+    # One or more of LOOKING_FOR, e.g. ("internship", "part-time"): intern openings are named, and the old
+    # internship subject kept, only with "internship". Empty: guessed from role_pitch (older profiles).
+    looking_for: tuple[str, ...] = ()
 
     @property
     def first_name(self) -> str:
@@ -60,6 +61,23 @@ class Profile:
         """Paragraphs for a company: a `keywords` topic found in `text` wins over the model's domain, then "Other".
         Empty when none of those exists (projects are optional)."""
         return self.projects.get(self.topic_for(text) or core_domain) or self.projects.get("Other") or []
+
+
+def _looking_for(raw: Any, file_name: str) -> tuple[str, ...]:
+    """`"internship"` or `["Internship", "part-time"]` -> ("internship", "part-time"): lower-cased, in order,
+    without repeats. null, "" and [] mean not said. Anything else, or an unknown kind, is a ProfileError."""
+    items = [raw] if isinstance(raw, str) else ([] if raw is None else raw)
+    if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+        items = None
+    kinds: list[str] = []
+    for item in items or []:
+        kind = item.strip().lower()
+        if kind and kind not in kinds:
+            kinds.append(kind)
+    if items is None or set(kinds) - set(LOOKING_FOR):
+        raise ProfileError(f'"looking_for" in {file_name} must be one or more of: {", ".join(LOOKING_FOR)} '
+                           '(a string, or a list for several).')
+    return tuple(kinds)
 
 
 def load_profile(path: Path | None = None) -> Profile:
@@ -83,12 +101,8 @@ def load_profile(path: Path | None = None) -> Profile:
 
     if data.get("email_style", "short") not in ("short", "long"):
         raise ProfileError(f'"email_style" in {path.name} must be "short" or "long".')
-    if "looking_for" in data:  # null or "" means not said, like leaving it out
-        raw = data["looking_for"]
-        value = raw.strip().lower() if isinstance(raw, str) else ("" if raw is None else None)
-        if value not in ("", *LOOKING_FOR):
-            raise ProfileError(f'"looking_for" in {path.name} must be one of: {", ".join(LOOKING_FOR)}.')
-        data["looking_for"] = value
+    if "looking_for" in data:
+        data["looking_for"] = _looking_for(data["looking_for"], path.name)
     projects = data.get("projects", {})  # only a missing key defaults: [] or null is a mistake, not "none"
     if not isinstance(projects, dict):
         raise ProfileError('"projects" must be an object: topic -> paragraphs (an "Other" entry is the fallback).')

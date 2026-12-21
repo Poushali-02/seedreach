@@ -15,11 +15,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
-- `looking_for` in `profile.json` (`internship`, `full-time` or `either`; optional): says whether you want an
-  internship, so intern openings are named only when you do. Any other value is an error. Profiles without it
+- `looking_for` in `profile.json` (optional): the kinds of role you want, one or more of `internship`,
+  `full-time`, `part-time` and `junior` (a list, or one as a string). Intern openings are named only when it
+  includes `internship`. Any other value is an error. Profiles without it
   are guessed from `role_pitch`: only the role named counts (the words before a comma or "after", "with",
   "once" and the like, with bracketed asides dropped), so "a backend engineer, after my internship at Acme" is
-  full-time, while "a (remote) backend intern" is an internship. `Profile.looking_for`, `seedreach.profile.LOOKING_FOR`.
+  full-time, while "a (remote) backend intern" is an internship. `Profile.looking_for` (a tuple), `seedreach.profile.LOOKING_FOR`.
 - **Startup Chronicle** (`startupchronicle.in/feed/`) is a new funding-news feed, counted as `India`.
 - **Funding news has an age limit** (`FUNDING_MAX_AGE_DAYS`, 30 by default; 0 for any age): older articles are
   skipped before they are fetched, so a feed that posts rarely doesn't bring raises from months back. Articles
