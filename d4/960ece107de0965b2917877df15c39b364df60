@@ -1,0 +1,91 @@
+.env.example
+  s_2236584d235033::t_7aa5617cd60e77 79-80
+CHANGELOG.md
+  s_2236584d235033::t_7aa5617cd60e77 10-12
+README.md
+  s_2236584d235033::t_7445a99fc80629 308-309
+  s_2236584d235033::t_7aa5617cd60e77 458-463
+seedreach/config.py
+  s_2236584d235033::t_c6f947739804c6 137-139
+seedreach/sourcing/funding_news.py
+  s_2236584d235033::t_c6f947739804c6 11,14,242-255,260-262,267-268,273,289-291,322-323
+tests/test_funding_news.py
+  s_2236584d235033::t_a8facc0a84cbf8 238-281
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "d4960ece107de0965b2917877df15c39b364df60",
+  "branch": "feat/india-feeds-internships",
+  "prompts": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:007e1024589d37a9a1dd86338831e620ac629c8b4ee964b5b567ef45105f130a",
+      "total_additions": 87,
+      "total_deletions": 8,
+      "accepted_lines": 87,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:007e1024589d37a9a1dd86338831e620ac629c8b4ee964b5b567ef45105f130a",
+      "stats": {
+        "total_additions": 87,
+        "total_deletions": 8,
+        "accepted_lines": 87,
+        "overriden_lines": 0,
+        "files": {
+          ".env.example": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "CHANGELOG.md": {
+            "total_additions": 3,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 8,
+            "total_deletions": 6,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "seedreach/config.py": {
+            "total_additions": 3,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "seedreach/sourcing/funding_news.py": {
+            "total_additions": 27,
+            "total_deletions": 2,
+            "accepted_lines": 27,
+            "overriden_lines": 0
+          },
+          "tests/test_funding_news.py": {
+            "total_additions": 44,
+            "total_deletions": 0,
+            "accepted_lines": 44,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"d4960ece107de0965b2917877df15c39b364df60","tree":"66d89066060a7697c45c76f41bf884f399d8f97e","files":{".env.example":"3ebdd6a674e51382e327408731f6af183974a1d2","CHANGELOG.md":"a4aad86424b3ff8af563cc7d96a9cb4e0488125e","README.md":"8d955fa3e57726ad1abcb973dfb0fd5fc65be283","seedreach/config.py":"03620685e65b9b23dfb2e40729e622a71ec2af93","seedreach/sourcing/funding_news.py":"08b96436c2d84456f97ca73de7a441311c9700f5","tests/test_funding_news.py":"1c87c225eb27a7d60f7d9d9023b99d7c95c35ff1"},"digest":"f434fb7e4ede7586f3478f32df4082f37ff83da92baa28cc1bde60f0b1ab891b"}
+}
