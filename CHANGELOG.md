@@ -16,6 +16,8 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   (`INTERNSHIP_LIST_MAX`). They don't become drafts. `seedreach.sourcing.internship_lists.list_openings()` is a
   plain function for callers without Gmail, and `Pipeline.listed_internships()` records what was listed.
 - `build_digest(..., listed=...)` and `build_summary(results, alert_count, listed_count)` take the new openings.
+- The scheduled-runs template passes `INTERNSHIP_LISTS`, `INTERNSHIP_LIST_DAYS`, `INTERNSHIP_LIST_REGIONS`,
+  `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
 ### Fixed
 - The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,

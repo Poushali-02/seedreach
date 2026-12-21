@@ -497,7 +497,8 @@ It must be private: Actions logs and the database contain founder email addresse
    ```
    Optional: `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`, the finder-service keys (`HUNTER_API_KEY` and the rest), `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, and repo variables `LLM_PROVIDER` / `GEMINI_MODEL` /
    `YC_REGIONS` / `PREFER_REGIONS` (for example `gh variable set PREFER_REGIONS -R you/seedreach-runner
-   --body "India,Remote"`).
+   --body "India,Remote"`), `INTERNSHIP_LISTS` / `INTERNSHIP_LIST_DAYS` / `INTERNSHIP_LIST_REGIONS` /
+   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS`.
 5. **Test it:** Actions tab > seedreach > Run workflow, with "dry run" ticked.
 
 The template pins `SEEDREACH_REF` to a release's commit ID (with the version as a comment) rather than

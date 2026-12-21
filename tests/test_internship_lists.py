@@ -67,6 +67,24 @@ def test_regions_match_whole_words():
     assert len(openings_in(remote, REPO, regions="remote", now=NOW)) == 1
 
 
+def test_malformed_locations_are_skipped_not_fatal():
+    odd = [_item(company_name="Num Co", url="https://example.com/n", locations=7),
+           _item(company_name="Dict Co", url="https://example.com/d", locations={"city": "Pune"}),
+           _item(company_name="Str Co", url="https://example.com/s", locations="Pune, India")]
+    jobs = openings_in(odd, REPO, regions="India", now=NOW)
+    assert [(j.company, j.location) for j in jobs] == [("Str Co", "Pune, India")]  # one string: one place
+
+
+def test_a_busy_first_list_does_not_starve_later_ones():
+    busy = [_item(company_name=f"Busy {i}", url=f"https://example.com/b{i}", date_posted=NOW - 3 * DAY)
+            for i in range(30)]
+    fresh = [_item(company_name="Fresh", url="https://example.com/f", date_posted=NOW - DAY)]
+    routes = {RAW.format(repo=REPO, branch="dev"): httpx.Response(200, json=busy),
+              RAW.format(repo="ada/other", branch="dev"): httpx.Response(200, json=fresh)}
+    client, _ = _client(routes)
+    assert list_openings(client, f"{REPO}, ada/other", now=NOW)[0].company == "Fresh"
+
+
 def test_not_a_list_gives_nothing():
     assert openings_in({"jobs": []}, REPO, now=NOW) == []
     assert openings_in(None, REPO, now=NOW) == []
@@ -94,7 +112,8 @@ def test_reads_dev_then_main_and_skips_missing_lists():
     }
     client, asked = _client(routes)
     jobs = list_openings(client, f"{REPO}, ada/other, nobody/missing", now=NOW)
-    assert [j.company for j in jobs] == ["Acme", "Shiplog", "Other"]
+    assert [j.company for j in jobs] == ["Acme", "Other", "Shiplog"]  # newest first across lists
+    assert jobs[0].portal == REPO  # the repeat in ada/other is dropped
     assert RAW.format(repo="nobody/missing", branch="main") in asked
 
 

@@ -48,12 +48,18 @@ def _location_matches(locations: Iterable[str], preferences: tuple[str, ...]) ->
 
 def openings_in(listings: object, repo: str, *, max_age_days: int = 7, regions: str = "",
                 now: Optional[float] = None) -> list[AlertJob]:
-    """The open internships in one list's `listings.json`, newest first.
+    """The open internships in one list's `listings.json`, newest first (see `_dated_openings`)."""
+    return [job for _, job in _dated_openings(listings, repo, max_age_days=max_age_days, regions=regions, now=now)]
+
+
+def _dated_openings(listings: object, repo: str, *, max_age_days: int = 7, regions: str = "",
+                    now: Optional[float] = None) -> list[tuple[float, AlertJob]]:
+    """(date posted, opening) for the open internships in one list's `listings.json`, newest first.
 
     Kept: active and visible entries whose title says intern/co-op/new grad, posted within `max_age_days`
     (0 keeps every age). With `regions` ("India, Remote"), only openings whose location names one of them
     as a whole word.
-    Malformed entries are skipped.
+    Malformed entries (a `locations` that isn't a list or a string, say) are skipped.
     """
     if not isinstance(listings, list):
         return []
@@ -74,12 +80,17 @@ def openings_in(listings: object, repo: str, *, max_age_days: int = 7, regions: 
             posted = 0.0
         if max_age_days and now - posted > max_age_days * 86400:
             continue
-        locations = [str(loc) for loc in item.get("locations") or [] if loc]
+        raw_locations = item.get("locations") or []
+        if isinstance(raw_locations, str):
+            raw_locations = [raw_locations]
+        if not isinstance(raw_locations, list):
+            continue
+        locations = [str(loc) for loc in raw_locations if loc]
         if preferences and not _location_matches(locations, preferences):
             continue
         kept.append((posted, AlertJob(repo, company, role, url, "; ".join(locations[:3]))))
     kept.sort(key=lambda pair: pair[0], reverse=True)
-    return [job for _, job in kept]
+    return kept
 
 
 def fetch_listings(client: httpx.Client, repo: str, branch: Optional[str] = None) -> Optional[object]:
@@ -102,14 +113,18 @@ def fetch_listings(client: httpx.Client, repo: str, branch: Optional[str] = None
 def list_openings(client: httpx.Client, repos: str, *, max_age_days: int = 7, regions: str = "",
                   now: Optional[float] = None) -> list[AlertJob]:
     """Openings from every list in `repos` (comma-separated `owner/name[@branch]`), each apply link once,
-    newest first within each list. Never raises on network problems: that list is logged and skipped.
+    newest first across all lists, so a per-run cap can't leave a later list unread. Never raises on network
+    problems: that list is logged and skipped.
     """
-    seen: set[str] = set()
-    jobs: list[AlertJob] = []
+    dated: list[tuple[float, AlertJob]] = []
     for repo, branch in parse_repos(repos):
         listings = fetch_listings(client, repo, branch)
-        for job in openings_in(listings, repo, max_age_days=max_age_days, regions=regions, now=now):
-            if job.apply_url not in seen:
-                seen.add(job.apply_url)
-                jobs.append(job)
+        dated += _dated_openings(listings, repo, max_age_days=max_age_days, regions=regions, now=now)
+    dated.sort(key=lambda pair: pair[0], reverse=True)  # stable: an earlier list wins a tie
+    seen: set[str] = set()
+    jobs: list[AlertJob] = []
+    for _, job in dated:
+        if job.apply_url not in seen:
+            seen.add(job.apply_url)
+            jobs.append(job)
     return jobs

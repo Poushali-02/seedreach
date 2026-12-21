@@ -108,6 +108,13 @@ jobs:
           # Optional repo variable: 1 lists new internships from your job-alert emails in the digest.
           # GMAIL_TOKEN must then come from a sign-in made with JOB_ALERTS=1 (it needs read access).
           JOB_ALERTS: ${{ vars.JOB_ALERTS || '0' }}
+          # Optional repo variables: GitHub internship lists to show in the digest (e.g.
+          # SimplifyJobs/Summer2027-Internships), and their filters. Unset keeps the defaults (lists off).
+          INTERNSHIP_LISTS: ${{ vars.INTERNSHIP_LISTS }}
+          INTERNSHIP_LIST_DAYS: ${{ vars.INTERNSHIP_LIST_DAYS || '7' }}
+          INTERNSHIP_LIST_REGIONS: ${{ vars.INTERNSHIP_LIST_REGIONS }}
+          INTERNSHIP_LIST_MAX: ${{ vars.INTERNSHIP_LIST_MAX || '20' }}
+          FUNDING_MAX_AGE_DAYS: ${{ vars.FUNDING_MAX_AGE_DAYS || '30' }}  # funding news: skip older articles
           # Optional run summary (company names and counts only); unset secrets mean no message
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
