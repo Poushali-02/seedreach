@@ -136,8 +136,12 @@ def yc_founder_profiles(page_url: str, client: httpx.Client) -> list[YCFounder]:
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         log.debug("YC founders not read from %s: %s", page_url, exc)
         return []
+    company = props.get("company") if isinstance(props, dict) else None
+    listed = company.get("founders") if isinstance(company, dict) else None
     founders = []
-    for f in ((props.get("company") or {}).get("founders") or []):
+    for f in listed if isinstance(listed, list) else []:  # a page shaped otherwise lists no one
+        if not isinstance(f, dict):
+            continue
         name = strip_markdown(str(f.get("full_name") or "")).strip()
         if name:
             founders.append(YCFounder(name, str(f.get("title") or ""), linkedin_profile(f.get("linkedin_url"))))

@@ -1054,6 +1054,12 @@ def test_yc_founder_profiles_keep_only_linkedin_profiles():
     assert yc_founders(url, client) == [("Ada Lovelace", "Founder/CEO"), ("Grace Hopper", "Founder")]  # unchanged
     for bad in (None, "", "https://evil.example/in/ada", "https://www.linkedin.com/search/results/people/?k=a"):
         assert linkedin_profile(bad) is None
+    for odd in ({"props": None}, {"props": {"company": None}}, {"props": {"company": {"founders": None}}},
+                {"props": {"company": {"founders": [None, "Ada", {"full_name": "Ada Lovelace"}]}}},
+                {"props": {"company": []}}, {"props": []}):  # never raises, whatever shape YC sends
+        body = f'<div data-page="{html_mod.escape(json_mod.dumps(odd))}"></div>'
+        odd_client = httpx.Client(transport=httpx.MockTransport(lambda r, body=body: httpx.Response(200, text=body)))
+        assert yc_founder_profiles(url, odd_client) in ([], [YCFounder("Ada Lovelace", "", None)])
 
 
 def test_match_founder_needs_one_clear_match():
@@ -1070,22 +1076,34 @@ def test_match_founder_needs_one_clear_match():
 
 def test_site_named_founder_gets_their_yc_linkedin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import seedreach.pipeline as pipeline
+    from types import SimpleNamespace as NS
+    from seedreach.enrichment.email_finder import EmailResult
     from seedreach.sourcing.yc_directory import YCFounder
 
     pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")  # the site names Ada
+    pipe.finder = NS(find=lambda *a: EmailResult("hello@useshiplog.com", "mailto", "generic"))  # needs contact
     monkeypatch.setattr(pipeline, "yc_founder_profiles", lambda url, client: [
         YCFounder("Grace Hopper", "CEO", "https://www.linkedin.com/in/grace/"),
         YCFounder("Ada Lovelace", "CTO", "https://www.linkedin.com/in/ada/")])
     pipe.founder_pages = {"useshiplog.com": "https://www.ycombinator.com/companies/shiplog"}
     r = pipe.process("https://useshiplog.com", "yc")
-    assert r.outcome == "drafted" and r.founder == "Ada"  # the site's founder is kept, not YC's CEO
+    assert r.outcome == "skipped" and r.founder == "Ada"  # the site's founder is kept, not YC's CEO
     assert r.founder_linkedin == "https://www.linkedin.com/in/ada/"
-    (row,) = pipe.db.linkedin_texts("useshiplog.com")
+    (row,) = pipe.db.needs_contact()
     assert row["founder_linkedin"] == "https://www.linkedin.com/in/ada/"
+
+    pipe.founder_pages = {}  # a `target --force` retry doesn't come through the YC source...
+    again = pipe.process("https://useshiplog.com", "manual", force=True)
+    assert again.founder_linkedin == "https://www.linkedin.com/in/ada/"  # ...and keeps the saved profile
+    (row,) = pipe.db.needs_contact()
+    assert row["founder_linkedin"] == "https://www.linkedin.com/in/ada/"
+    pipe.db.save_founder_linkedin("useshiplog.com", "https://www.linkedin.com/in/someone-else/")
+    assert pipe.db.founder_linkedin("useshiplog.com", "Grace") is None  # only for the same founder
 
     (tmp_path / "hn").mkdir()
     other = _traced_pipeline(tmp_path / "hn", "Shiplog was started by Ada.")
-    assert other.process("https://useshiplog.com", "hn").founder_linkedin is None  # not a YC lead
+    drafted = other.process("https://useshiplog.com", "hn")
+    assert drafted.outcome == "drafted" and drafted.founder_linkedin is None  # not a YC lead
 
 
 def test_digest_and_cli_link_the_founder_profile_when_known(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

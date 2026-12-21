@@ -375,6 +375,13 @@ class Database:
         with self._conn() as conn:
             conn.execute("UPDATE companies SET founder_linkedin = ? WHERE domain = ?", (url, domain))
 
+    def founder_linkedin(self, domain: str, founder_name: str) -> Optional[str]:
+        """The LinkedIn profile saved for a company's founder, if the saved founder is `founder_name`."""
+        with self._conn() as conn:
+            row = conn.execute("SELECT founder_linkedin FROM companies WHERE domain = ? AND founder_name = ?",
+                               (domain, founder_name)).fetchone()
+        return row[0] if row else None
+
     def linkedin_texts(self, domain: str = "", limit: int = 10) -> list[sqlite3.Row]:
         """Companies with a LinkedIn note, newest first; one company when `domain` is given."""
         sql = ("SELECT domain, company_name, founder_name, founder_linkedin, status, reason, linkedin_note, "

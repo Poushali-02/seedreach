@@ -343,6 +343,10 @@ class Pipeline:
             elif founder and (same := match_founder(founder, listed)):
                 # the site's founder is on YC too: only their LinkedIn link is taken, never a different name
                 founder_linkedin = same.linkedin
+        elif founder:
+            # not from the YC source this time (a `target --force` retry, say): keep the profile found on an
+            # earlier run, but only for the same founder
+            founder_linkedin = self.db.founder_linkedin(domain, founder)
 
         # an open internship matters most when there's no good address to write to, so read the job
         # board before the email checks: skipped companies keep their apply link too
