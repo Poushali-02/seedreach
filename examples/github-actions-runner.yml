@@ -48,7 +48,7 @@ env:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out saved state (outreach.db)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -84,6 +84,7 @@ jobs:
           printf '%s' "$PROFILE_JSON" > profile.json
 
       - name: Run seedreach
+        timeout-minutes: 20  # under the job's 25, so the steps below still save state and post the digest
         working-directory: app
         env:
           HEADLESS: "1"

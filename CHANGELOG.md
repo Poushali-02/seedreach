@@ -9,6 +9,8 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 - The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
   `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
   the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.
+- In the scheduled-runs template, the run step has its own 20-minute limit, under the job's (now 25), so a slow run
+  is stopped in time for the state (`outreach.db`) to be saved and no draft is written twice on the next run.
 
 ## [0.10.1] - 2026-12-21
 
