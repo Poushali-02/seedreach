@@ -1,0 +1,58 @@
+CHANGELOG.md
+  s_46b724d4b2fda2::t_185c2127b4ab0f 8-11,379-380
+pyproject.toml
+  s_46b724d4b2fda2::t_185c2127b4ab0f 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "6678cdf385ddafe65ecae2b43bd3a68b9ab51422",
+  "branch": "release/v0.10.1",
+  "prompts": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:9fc80d6dcdc73cd1a904ea6d4b6df9d039d9d7226411e761b7ef2f4dbb86f9d3",
+      "total_additions": 7,
+      "total_deletions": 2,
+      "accepted_lines": 7,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:9fc80d6dcdc73cd1a904ea6d4b6df9d039d9d7226411e761b7ef2f4dbb86f9d3",
+      "stats": {
+        "total_additions": 7,
+        "total_deletions": 2,
+        "accepted_lines": 7,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 6,
+            "total_deletions": 1,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"6678cdf385ddafe65ecae2b43bd3a68b9ab51422","tree":"fa5f157dc75ce6191f375d60f5d50c30cf046acd","files":{"CHANGELOG.md":"87b3efef57861ff9881998096930a0354f64539c","pyproject.toml":"51a3ab63af3d6ce15fca523d0158c431e8c486ed"},"digest":"8dbfe2aa0356123cd010ab8dd4262428e43560de30ac0c7c59d5f95ad1bd12ea"}
+}
