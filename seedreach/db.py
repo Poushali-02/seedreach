@@ -187,6 +187,9 @@ class Database:
                 VALUES (?, ?, ?, ?, {", ".join("?" * len(cols))}, ?, ?)
                 ON CONFLICT(domain) DO UPDATE SET
                     status = excluded.status,
+                    -- a LinkedIn profile belongs to one founder: a different (or no) founder drops it
+                    founder_linkedin = CASE WHEN companies.founder_name IS excluded.founder_name
+                                            THEN companies.founder_linkedin END,
                     {", ".join(f"{c} = excluded.{c}" for c in cols)},
                     updated_at = excluded.updated_at
                 """,

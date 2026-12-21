@@ -1894,6 +1894,18 @@ def test_generic_inbox_without_a_named_founder(tmp_path: Path):
     assert r.outcome == "skipped" and r.detail == "needs contact: only a generic inbox (hello@useshiplog.com)"
 
 
+def test_founder_linkedin_is_dropped_when_the_founder_changes(tmp_path: Path):
+    db = Database(tmp_path / "t.db")
+    db.mark_skipped("useshiplog.com", "https://useshiplog.com", "yc", "needs contact: x", founder_name="Ada")
+    db.save_founder_linkedin("useshiplog.com", "https://www.linkedin.com/in/ada/")
+    db.mark_skipped("useshiplog.com", "https://useshiplog.com", "yc", "needs contact: y", founder_name="Ada")
+    assert db.founder_linkedin("useshiplog.com", "Ada") == "https://www.linkedin.com/in/ada/"  # same founder: kept
+    db.mark_skipped("useshiplog.com", "https://useshiplog.com", "yc", "email taken", founder_name="Grace")
+    assert db.founder_linkedin("useshiplog.com", "Grace") is None  # never Ada's profile under Grace's name
+    db.mark_skipped("useshiplog.com", "https://useshiplog.com", "yc", "needs contact: z", founder_name="Ada")
+    assert db.founder_linkedin("useshiplog.com", "Ada") is None  # and gone for good, not hidden
+
+
 def test_founder_linkedin_link_prefers_the_profile():
     from seedreach.utils import founder_linkedin_link
 
