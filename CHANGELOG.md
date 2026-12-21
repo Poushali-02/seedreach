@@ -5,6 +5,10 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
+A founder who opted out of Hunter is no longer reached another way.
+
 ### Fixed
 - A founder who asked Hunter not to process their data (HTTP 451, `claimed_email`) is no longer reached another
   way. Hunter's answer was treated as a miss, so a later finder service, an address built from the site's format
@@ -372,7 +376,8 @@ First public release.
 - `HEADLESS` mode and a GitHub Actions template for scheduled runs from a private repo.
 - Contributing guide, security policy, issue templates and CI on Python 3.10 and 3.13.
 
-[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Poushali-02/seedreach/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Poushali-02/seedreach/compare/v0.7.0...v0.8.0
