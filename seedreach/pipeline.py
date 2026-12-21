@@ -368,6 +368,8 @@ class Pipeline:
                 page.domain, company.company_name, company.founder_first_name,
                 company.founder_last_name, page.mailtos,
             )
+        if email is None and page.domain in getattr(self.finder, "opted_out", ()):
+            return skip("the founder asked an email-finder service not to process their data")
         if email is None:
             return skip("no founder email found")
         trace.email_source = f"{email.source} ({email.confidence})"

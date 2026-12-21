@@ -99,6 +99,14 @@ def has_mx(domain: str, timeout: float = 5.0) -> bool:
         return False
 
 
+class _OptedOut(Exception):
+    """A finder service said the person asked it not to process their data (Hunter answers HTTP 451)."""
+
+    def __init__(self, service: str) -> None:
+        super().__init__(service)
+        self.service = service
+
+
 class EmailFinder:
     def __init__(self, settings: Settings, client: Optional[httpx.Client] = None) -> None:
         self.settings = settings
@@ -114,6 +122,9 @@ class EmailFinder:
             ("findymail", settings.findymail_api_key),
         ) if key]
         self._snov_token = ""
+        # Domains whose founder asked a finder service not to process their data (Hunter's HTTP 451). For these,
+        # find() stops: no other service, no address built from the site's format, no guess.
+        self.opted_out: set[str] = set()
 
     # ---- providers -----------------------------------------------------
     def _apollo(self, domain: str, company: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
@@ -156,7 +167,9 @@ class EmailFinder:
             return None
         if resp.status_code in (401, 403, 429):  # bad key, rate limit, or this month's credits are used up
             return self._off("hunter", resp)
-        if resp.status_code != 200:  # 400 invalid_domain, 451 claimed_email (asked not to be found), 5xx
+        if resp.status_code == 451:  # claimed_email: the person asked Hunter not to process their data
+            raise _OptedOut("hunter")
+        if resp.status_code != 200:  # 400 invalid_domain, 5xx
             log.debug("Hunter lookup for %s: HTTP %s", domain, resp.status_code)
             return None
         try:
@@ -283,7 +296,10 @@ class EmailFinder:
         return self._trusted("findymail", contact.get("email"), domain, True, "found")
 
     def _services(self, domain: str, first: str, last: Optional[str]) -> Optional[EmailResult]:
-        """The first finder service, in order, that returns an address it verified."""
+        """The first finder service, in order, that returns an address it verified.
+
+        Raises _OptedOut when a service says the person asked not to have their data processed: the
+        remaining services are not asked about them."""
         for name in list(self.finders):
             if result := getattr(self, f"_{name}")(domain, first, last):
                 return result
@@ -318,8 +334,15 @@ class EmailFinder:
         personal, generic = self._site_addresses(domain, mailtos)
         if f and (mine := next((m for m in personal + generic if f in _slug(m.split("@")[0])), None)):
             return EmailResult(mine, "mailto", "on site")
-        if first and (result := self._services(domain, first, last)):  # after the site: credits only when needed
-            return result
+        try:
+            if first and (result := self._services(domain, first, last)):  # after the site: credits only when needed
+                return result
+        except _OptedOut as opt_out:
+            # Respect it: nothing further is tried for this company, so none of their addresses is drafted to.
+            log.info("%s: the founder asked %s not to process their data; not looking further", domain,
+                     opt_out.service.capitalize())
+            self.opted_out.add(domain)
+            return None
         pattern = self._site_pattern(personal)
         if f and pattern and (pattern == "first" or l) and has_mx(domain):
             local = f if pattern == "first" else f"{f}{pattern[5]}{l}"

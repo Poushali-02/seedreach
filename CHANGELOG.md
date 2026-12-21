@@ -5,6 +5,14 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 
 ## [Unreleased]
 
+### Fixed
+- A founder who asked Hunter not to process their data (HTTP 451, `claimed_email`) is no longer reached another
+  way. Hunter's answer was treated as a miss, so a later finder service, an address built from the site's format
+  or a guess could still find them. Now the search stops for that company and it is skipped ("the founder asked
+  an email-finder service not to process their data"), not listed under *Needs a contact*.
+  `EmailFinder.opted_out` holds the domains this happened to in a run. An address the founder published on their
+  own site is still found first, as before.
+
 ## [0.10.0] - 2026-12-17
 
 More ways to reach a founder and more startups to find: email-finder services, optional crawlers, funding news,
