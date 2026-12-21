@@ -1,0 +1,50 @@
+examples/github-actions-runner.yml
+  s_2236584d235033::t_2cde428310e4e5 25,46,51,87,99-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "883e0b320cbe1d7c5f6ff5673db06b8ebaf42d37",
+  "branch": "feat/india-feeds-internships",
+  "prompts": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:759b936c401778af2651cf7491abb69189978d38997ee8fa1d843daeade80895",
+      "total_additions": 11,
+      "total_deletions": 3,
+      "accepted_lines": 11,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_2236584d235033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5c66add-6133-4626-a0f5-a0c396194db8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:759b936c401778af2651cf7491abb69189978d38997ee8fa1d843daeade80895",
+      "stats": {
+        "total_additions": 11,
+        "total_deletions": 3,
+        "accepted_lines": 11,
+        "overriden_lines": 0,
+        "files": {
+          "examples/github-actions-runner.yml": {
+            "total_additions": 11,
+            "total_deletions": 3,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"883e0b320cbe1d7c5f6ff5673db06b8ebaf42d37","tree":"a4c0d7bfbf8cce679f5d291ba549ff6c1ea703a8","files":{"examples/github-actions-runner.yml":"769c8f4ed3fe08744b137245d63d4798f4746e7f"},"digest":"08059aa16aaef015a022f250a9df3c4d1293cd8cb6416ecf054361cc64501612"}
+}
