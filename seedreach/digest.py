@@ -43,14 +43,14 @@ def _posted(r: "Result") -> str:
 
 
 def build_digest(results: Iterable["Result"], *, dry_run: bool = False,
-                 alerts: Sequence["AlertJob"] = ()) -> str:
-    """Markdown with up to six sections; an empty string when nothing in the run needs you."""
+                 alerts: Sequence["AlertJob"] = (), listed: Sequence["AlertJob"] = ()) -> str:
+    """Markdown with up to seven sections; an empty string when nothing in the run needs you."""
     results = list(results)
     apply = [r for r in results if r.role and r.apply_url]
     reach = [r for r in results if r.outcome == "skipped" and r.founder and r.detail.startswith("needs contact")]
     drafts = [r for r in results if r.outcome == "drafted"]
     linkedin = [r for r in results if r.linkedin and r.founder]
-    if not (apply or reach or drafts or alerts or linkedin):
+    if not (apply or reach or drafts or alerts or listed or linkedin):
         return ""
 
     lines: list[str] = []
@@ -64,6 +64,11 @@ def build_digest(results: Iterable["Result"], *, dry_run: bool = False,
         lines.append("### From your job alerts")
         lines += [f"- **{a.company}**: [{a.role}]({a.apply_url}){', ' + a.location if a.location else ''} ({a.portal})"
                   for a in alerts]
+        lines.append("")
+    if listed:
+        lines.append("### From internship lists")
+        lines += [f"- **{a.company}**: [{a.role}]({a.apply_url}){', ' + a.location if a.location else ''} ({a.portal})"
+                  for a in listed]
         lines.append("")
     if reach:
         lines.append("### Reach the founder on LinkedIn")

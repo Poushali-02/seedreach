@@ -293,7 +293,7 @@ notes across monorepo packages. Would love to connect.
 - **Ranking by region** (`PREFER_REGIONS`, off by default): list regions most wanted first, for example
   `PREFER_REGIONS=India,Remote`. Companies listing the first come first, then the second, then the rest;
   nothing is dropped (use `YC_REGIONS` to drop). Only YC lists regions, using the names above; Hacker News
-  roles are remote-only, so they count as `Remote`; funding news from Inc42 and Entrackr counts as `India`;
+  roles are remote-only, so they count as `Remote`; funding news from Inc42, Entrackr and Startup Chronicle counts as `India`;
   Launch HN, Product Hunt and TechCrunch leads count as the rest.
   A YC company listing both `India` and `Remote` ranks as `India`.
 - **Hacker News** (`hn`): finds the latest two "Ask HN: Who is hiring?" threads, then searches their comments for
@@ -303,15 +303,18 @@ notes across monorepo packages. Would love to connect.
 - **Product Hunt**: reads the public feed and follows each post's outbound link. Best effort: Product Hunt
   sometimes blocks scrapers, in which case this source yields nothing.
 - **Funding news** (`funding`, first written by `amit-dev01`): startups that just raised, from the RSS feeds of
-  TechCrunch (startups), Inc42 and Entrackr. Only items whose headline announces a raise are read (funding,
+  TechCrunch (startups), Inc42, Entrackr and Startup Chronicle. Only items whose headline announces a raise are read (funding,
   seed or Series A, or "raises", "bags", "secures" or "nabs" with an amount), and only where the site's
-  `robots.txt` allows it, checked again at every redirect; a site whose `robots.txt` can't be read is left
+  `robots.txt` allows it, checked again at every redirect, and only articles published in the last
+  `FUNDING_MAX_AGE_DAYS` (30; 0 for any age; an undated item is kept), checked before the article is fetched; a site whose `robots.txt` can't be read is left
   alone. The company's site is a link **inside the article text** whose name or domain the headline mentions,
   and only the one who raised when it says who ("Acme raises $5M from Shiplog Capital": Acme, never
   Shiplog Capital), so the site's menus,
   newsletters and events, the investors and quoted sources are not taken for it; news sites, social networks,
   app stores and well-known investors never count. An article with no such link is dropped, not guessed.
-  With `PREFER_REGIONS=India`, the Inc42 and Entrackr feeds are read first.
+  With `PREFER_REGIONS=India`, the Inc42, Entrackr and Startup Chronicle feeds are read first. YourStory's
+  funding feed was tried and left out: its articles don't link the companies' sites. Google News feeds can't
+  be used either: their `robots.txt` disallows the article links.
 - **Extraction**: the LLM must return JSON matching a Pydantic schema (company, summary, domain, founder
   name, one-sentence technical hook). A company worth writing to then gets its own subject line from a
   separate small prompt. Invalid output is retried once, and busy errors are retried with
@@ -386,6 +389,18 @@ notes across monorepo packages. Would love to connect.
   - Apply links are saved without their tracking part, which carries your portal user id.
   - Alert emails often land in Spam, which is searched too. A Gmail filter with "Never send it to Spam"
     for the sender keeps them where you can see them.
+- **Internship lists on GitHub** (`INTERNSHIP_LISTS`, off by default): community lists such as
+  `SimplifyJobs/Summer2027-Internships` keep their openings in `.github/scripts/listings.json`. Set
+  `INTERNSHIP_LISTS=SimplifyJobs/Summer2027-Internships` (comma-separated `owner/name`, `@branch` to pick a
+  branch; `dev`, then `main`, is tried) and each `run` lists new openings in the digest under *From internship
+  lists*, like job alerts: each once, at most `INTERNSHIP_LIST_MAX` (20) a run.
+  - Kept: open internships (intern, co-op, new grad in the title) posted in the last `INTERNSHIP_LIST_DAYS` (7).
+  - `INTERNSHIP_LIST_REGIONS=India,Remote` keeps only openings whose location names one of them as a whole word
+    ("Bengaluru, India" and "Remote in India" match India; "Indianapolis" doesn't).
+  - These lists are mostly large US and Canadian companies, and few openings are in India (3 of about 5,000
+    open ones in December 2026). Most apply links go to Workday or Greenhouse rather than the company's site, so
+    these openings don't become drafts. The lists are renamed each year (`Summer2027-…`), so update the setting
+    when a new one starts.
 - **Dedupe**: one row per registrable domain, plus a unique index on drafted emails. Drafted and skipped
   companies are never processed again (use `target <url> --force` to retry a skipped one). LLM or Gmail
   outages, and any unexpected error in one company, are not recorded as skips, so those companies are
@@ -440,10 +455,12 @@ Known gaps, each the subject of a follow-up:
   companies instead, so it was left as is.
 - **Domains**: reading more pages made the domain slightly less accurate and less stable; consumer and
   health companies are sometimes filed as B2B SaaS or AI Agents.
-- **Funding news from India**: Inc42 and Entrackr articles rarely link the company's own site, so these
-  feeds give few leads (in December 2026, one of 31 funding articles did), while TechCrunch's nearly always
-  do. That one was an interview with an investment banker whose headline mentioned "funding": the filter let
-  it through and it yielded the bank's site, which the software check then skipped.
+- **Funding news from India**: Inc42, Entrackr and Startup Chronicle articles rarely link the company's own
+  site, so these feeds give few leads, while TechCrunch's nearly always do. In December 2026, one of 31 Inc42
+  and Entrackr funding articles did: an interview with an investment banker whose headline mentioned
+  "funding", so the filter let it through and it yielded the bank's site, which the software check then
+  skipped. Startup Chronicle posts rarely (its feed's funding articles were 6 to 7 months old that month), so
+  with the 30-day limit it gives leads only after it publishes new funding news.
 
 To run the evals on your own set of startups, see [evals/README.md](evals/README.md). The dataset itself
 isn't in the repo, because it holds real founder names.
@@ -480,7 +497,8 @@ It must be private: Actions logs and the database contain founder email addresse
    ```
    Optional: `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`, the finder-service keys (`HUNTER_API_KEY` and the rest), `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, and repo variables `LLM_PROVIDER` / `GEMINI_MODEL` /
    `YC_REGIONS` / `PREFER_REGIONS` (for example `gh variable set PREFER_REGIONS -R you/seedreach-runner
-   --body "India,Remote"`).
+   --body "India,Remote"`), `INTERNSHIP_LISTS` / `INTERNSHIP_LIST_DAYS` / `INTERNSHIP_LIST_REGIONS` /
+   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS`.
 5. **Test it:** Actions tab > seedreach > Run workflow, with "dry run" ticked.
 
 The template pins `SEEDREACH_REF` to a release's commit ID (with the version as a comment) rather than
