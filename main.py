@@ -42,7 +42,7 @@ from seedreach.trace import Trace
 from seedreach.followups import FollowUp, draft_followups
 from seedreach.profile import ProfileError, load_profile
 from seedreach.tracker import Change, update_stages
-from seedreach.utils import domain_of, linkedin_people_search, normalize_url
+from seedreach.utils import domain_of, founder_linkedin_link, normalize_url
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Cold-outreach drafts for early-stage startups.")
 console = Console()
@@ -427,7 +427,7 @@ def linkedin(
     for r in rows:
         company = r["company_name"] or r["domain"]
         console.print(f"\n[bold]{escape(company)}[/bold] ({r['domain']}): {escape(r['founder_name'] or '-')}  "
-                      f"[dim]{linkedin_people_search(r['founder_name'], company)}[/dim]")
+                      f"[dim]{founder_linkedin_link(r['founder_linkedin'], r['founder_name'] or '', company)}[/dim]")
         console.print(Panel(escape(r["linkedin_note"]), title=f"Connection note ({len(r['linkedin_note'])} characters)",
                             expand=False))
         if not domain:
@@ -498,12 +498,13 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
         console.print(table)
     waiting = db.needs_contact(10)
     if waiting:
-        table = Table(title="Needs a contact", caption="Reach the founder directly (the LinkedIn link searches for "
-                      "them), or find an address you trust, then: python main.py target <url> --force")
+        table = Table(title="Needs a contact", caption="Reach the founder directly (their LinkedIn profile for YC "
+                      "companies, else a LinkedIn search for them), or find an address you trust, then: python main.py target <url> --force")
         for col in ("Domain", "Company", "Founder", "Why", "Find them"):
             table.add_column(col)
         for r in waiting:
-            find = linkedin_people_search(r["founder_name"], r["company_name"] or "") if r["founder_name"] else "-"
+            find = (founder_linkedin_link(r["founder_linkedin"], r["founder_name"], r["company_name"] or "")
+                    if r["founder_name"] else "-")
             table.add_row(r["domain"], r["company_name"] or "-", r["founder_name"] or "-", r["reason"], find)
         console.print(table)
     alerts = db.recent_alert_jobs(10)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Optional
 from urllib.parse import urlencode, urlparse
 
 # Hosts where the subdomain *is* the company, so we keep the full hostname.
@@ -118,3 +119,8 @@ def linkedin_people_search(name: str, company: str = "") -> str:
     """A LinkedIn people-search link for someone at a company (it opens your own LinkedIn search)."""
     keywords = " ".join(f"{name} {display_name(company) if company else ''}".split())
     return "https://www.linkedin.com/search/results/people/?" + urlencode({"keywords": keywords})
+
+
+def founder_linkedin_link(profile: Optional[str], name: str, company: str = "") -> str:
+    """The founder's own LinkedIn profile when it's known (YC leads), else a people search for them."""
+    return profile or linkedin_people_search(name, company)

@@ -15,6 +15,14 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
+- **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
+  profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
+  taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with
+  that name (no link when none or several match). Other sources, and founders YC lists no profile for, keep the
+  search link. Stored in a new `founder_linkedin` column (database migration 6).
+  New: `yc_founder_profiles()`, `YCFounder`, `linkedin_profile()`, `match_founder()`,
+  `founder_linkedin_link()`, `Database.save_founder_linkedin()`, and `founder_linkedin` on `Finding` (also in
+  `to_dict()`) and `Result`. `yc_founders()` still returns `(name, title)` pairs.
 - **Guessed addresses can be verified with Tomba** (`TOMBA_VERIFY_PER_RUN`, 2 a run by default; needs Tomba
   keys). A bare `{first}@domain` guess is checked with Tomba's Email Verifier, and drafted to only when Tomba
   says the mailbox is valid. Rationed because the free plan has 50 checks a month; out of credits or rate
