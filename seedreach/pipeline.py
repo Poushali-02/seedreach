@@ -368,6 +368,13 @@ class Pipeline:
                 page.domain, company.company_name, company.founder_first_name,
                 company.founder_last_name, page.mailtos,
             )
+        if email is None and page.domain in getattr(self.finder, "opted_out", ()):
+            # Not reached another way either: no LinkedIn note is saved or shown for them.
+            result = self._skip(domain, url, source, "the founder asked an email-finder service not to process "
+                                "their data", company_name=company.company_name, founder_name=founder)
+            if not self.dry_run:  # and clear one saved on an earlier run (a `target --force` retry)
+                self.db.save_linkedin(domain, None, None)
+            return replace(result, **{**about, "linkedin": None})
         if email is None:
             return skip("no founder email found")
         trace.email_source = f"{email.source} ({email.confidence})"

@@ -357,6 +357,26 @@ def _r(code=200, **body):
     return lambda request: httpx.Response(code, json=body)
 
 
+def test_a_hunter_opt_out_stops_the_search_for_that_company(monkeypatch: pytest.MonkeyPatch):
+    # 451 claimed_email: the person asked Hunter not to process their data. No other service is asked, and no
+    # address is built from the site's format, taken from someone else on the site or guessed.
+    f, seen = _services({
+        "api.hunter.io": _r(451, errors=[{"id": "claimed_email"}]),
+        "api.prospeo.io": _r(data={"email": "ada@shiplog.dev"}),
+    }, monkeypatch)
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    site = ["grace.hopper@shiplog.dev", "hello@shiplog.dev"]
+    assert f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", site) is None
+    assert seen == ["api.hunter.io/v2/email-finder"] and f.opted_out == {"shiplog.dev"}
+    assert "hunter" in f.finders  # only this company: Hunter still runs for the next one
+    # an address the founder published on their own site is found before Hunter is asked
+    assert f.find("acme.dev", "Acme", "Ada", "L", ["ada@acme.dev"]).source == "mailto"
+    assert f.opted_out == {"shiplog.dev"}
+    # asked again in the same run, even with Hunter now off: still nothing
+    f.finders.remove("hunter")
+    assert f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", site) is None
+
+
 def test_services_are_tried_in_order_until_one_verifies(monkeypatch: pytest.MonkeyPatch):
     f, seen = _services({
         "api.hunter.io": _r(data={"email": None}),
@@ -1343,6 +1363,22 @@ def test_display_name_drops_legal_endings():
     assert display_name("Coverage Cat") == "Coverage Cat" and display_name("Inc") == "Inc"
     assert "Vernius Systems team" in generate_email(_company("Other", company_name="Vernius Systems, Inc.",
                                                             founder_first_name=None), PROFILE).body
+
+
+def test_a_founder_who_opted_out_of_a_finder_is_skipped_and_not_listed(tmp_path: Path):
+    from types import SimpleNamespace as NS
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    pipe.finder = NS(find=lambda *a: None, opted_out={"useshiplog.com"})
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and "asked an email-finder service not to process their data" in r.detail
+    assert pipe.db.needs_contact() == []  # not offered as someone to reach another way
+    assert r.linkedin is None and pipe.db.linkedin_texts() == []  # and no LinkedIn note for them
+    # a note saved on an earlier run is cleared when the opt-out is seen on a retry
+    pipe.db.save_linkedin("useshiplog.com", "Hi Ada", "Thanks for connecting")
+    assert pipe.db.linkedin_texts()
+    pipe.process("https://useshiplog.com", "hn", force=True)
+    assert pipe.db.linkedin_texts() == []
 
 
 def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):

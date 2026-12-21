@@ -325,7 +325,8 @@ notes across monorepo packages. Would love to connect.
   the free plan seedreach notices the refusal once and stops asking), the founder's own address on the site,
   then email-finder services in order: Hunter, Prospeo, Tomba, Snov, Findymail (each only with its key; only
   an address the service verified counts, except Findymail, whose results are labelled `found`; a service that
-  says its key is wrong or its credits are used up is skipped for the rest of the run), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
+  says its key is wrong or its credits are used up is skipped for the rest of the run; when Hunter says the founder
+  asked it not to process their data, nothing further is tried and the company is skipped), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
   then a generic inbox (`hello@`). A bare `{first}@domain` guess is **not drafted**: the company is listed
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
   (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the

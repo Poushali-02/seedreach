@@ -8,7 +8,19 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ### Fixed
 - The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
   `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
-  the README said it did, and offers `funding` as a source. It is pinned to v0.10.0.
+  the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.
+
+## [0.10.1] - 2026-12-21
+
+A founder who opted out of Hunter is no longer reached another way.
+
+### Fixed
+- A founder who asked Hunter not to process their data (HTTP 451, `claimed_email`) is no longer reached another
+  way. Hunter's answer was treated as a miss, so a later finder service, an address built from the site's format
+  or a guess could still find them. Now the search stops for that company and it is skipped ("the founder asked
+  an email-finder service not to process their data"), with no LinkedIn note and not listed under *Needs a contact*.
+  `EmailFinder.opted_out` holds the domains this happened to in a run. An address the founder published on their
+  own site is still found first, as before.
 
 ## [0.10.0] - 2026-12-17
 
@@ -369,7 +381,8 @@ First public release.
 - `HEADLESS` mode and a GitHub Actions template for scheduled runs from a private repo.
 - Contributing guide, security policy, issue templates and CI on Python 3.10 and 3.13.
 
-[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Poushali-02/seedreach/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Poushali-02/seedreach/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Poushali-02/seedreach/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Poushali-02/seedreach/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Poushali-02/seedreach/compare/v0.7.0...v0.8.0
