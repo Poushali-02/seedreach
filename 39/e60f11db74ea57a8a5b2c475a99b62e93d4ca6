@@ -1,0 +1,64 @@
+seedreach/db.py
+  s_724c9c83533740::t_114533ddd81fbe 190-192
+tests/test_core.py
+  s_724c9c83533740::t_114533ddd81fbe 1897-1908
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "39e60f11db74ea57a8a5b2c475a99b62e93d4ca6",
+  "branch": "feat/yc-linkedin-profile",
+  "prompts": {
+    "s_724c9c83533740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95c6a252-17ef-4f74-a51a-ac75fdfe5a16",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4f091361e7de80ee6a198ef85bd722f51192e35f51d77003df2893fb93940037",
+      "total_additions": 21,
+      "total_deletions": 6,
+      "accepted_lines": 15,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_724c9c83533740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95c6a252-17ef-4f74-a51a-ac75fdfe5a16",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:4f091361e7de80ee6a198ef85bd722f51192e35f51d77003df2893fb93940037",
+      "stats": {
+        "total_additions": 21,
+        "total_deletions": 6,
+        "accepted_lines": 15,
+        "overriden_lines": 0,
+        "files": {
+          ".claude/launch.json": {
+            "total_additions": 6,
+            "total_deletions": 6,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "seedreach/db.py": {
+            "total_additions": 3,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 12,
+            "total_deletions": 0,
+            "accepted_lines": 12,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"39e60f11db74ea57a8a5b2c475a99b62e93d4ca6","tree":"eafd91a691446727b95c501a8d2f0a8d75d4f16a","files":{"seedreach/db.py":"96df79edf5c4d2eda025c8f6d241579f21c1f519","tests/test_core.py":"2657fca12151f3d4188c2b9a5d47fd26f50968b6"},"digest":"6d5c14eb36163c59e49d52569f897498be52ae2c2f000dd05da244195131695d"}
+}
