@@ -1,0 +1,66 @@
+seedreach/enrichment/email_finder.py
+  s_46b724d4b2fda2::t_e93ee3f3b8eb5e 331-332
+seedreach/pipeline.py
+  s_46b724d4b2fda2::t_e93ee3f3b8eb5e 372-375
+tests/test_core.py
+  s_46b724d4b2fda2::t_e93ee3f3b8eb5e 375-377,1376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "25fd6bd79aa6a1d764aa30cdbf054b63d85c71a2",
+  "branch": "fix/hunter-opt-out",
+  "prompts": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:a7aa9d4704d23ba79f2dbfe165c9efbcd238466b329c0721f2c7798fbf9f18b7",
+      "total_additions": 10,
+      "total_deletions": 1,
+      "accepted_lines": 10,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_46b724d4b2fda2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1987ca1-1b4d-499f-b9da-7cb9aa497ae7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Poushali Bhattacharyya <poushalibhattacharyya02@gmail.com>",
+      "messages_url": "cas:a7aa9d4704d23ba79f2dbfe165c9efbcd238466b329c0721f2c7798fbf9f18b7",
+      "stats": {
+        "total_additions": 10,
+        "total_deletions": 1,
+        "accepted_lines": 10,
+        "overriden_lines": 0,
+        "files": {
+          "seedreach/enrichment/email_finder.py": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "seedreach/pipeline.py": {
+            "total_additions": 4,
+            "total_deletions": 1,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "tests/test_core.py": {
+            "total_additions": 4,
+            "total_deletions": 0,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"25fd6bd79aa6a1d764aa30cdbf054b63d85c71a2","tree":"2a6e128ed5b250c386bf48c361f980a1a7c312fd","files":{"seedreach/enrichment/email_finder.py":"d2babc14733bd2b684f3c13ca071469b21ce4a68","seedreach/pipeline.py":"4b86a1d867e9bac95be9173af5d591ee300b180a","tests/test_core.py":"16bac1c1fdf9e8fedfcb39f9648028fe43520178"},"digest":"479f74a750f11668e8c64208913cf7f132e8c10f507a418f83a1807b0806c6ee"}
+}
