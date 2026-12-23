@@ -80,7 +80,7 @@ def _ask(profile: Profile, company_name: str) -> str:
     if raw_ask:
         return raw_ask.replace("{company}", company_name)
     pitch = (profile.role_pitch or "").strip().rstrip(".")
-    if pitch and not any(c in pitch for c in "*#`"):
+    if pitch:
         return f"I'd love to join {company_name} as {pitch}. Would you be open to a quick chat?"
     return DEFAULT_ASK.replace("{company}", company_name)
 
@@ -101,10 +101,21 @@ class EmailDraft:
     body: str
 
 
-def _assert_plain_text(text: str) -> None:
-    bad = [c for c in "*#`" if c in text]
-    if bad:
-        raise ValueError(f"Email contains markdown characters: {bad}")
+# Markdown that would show as stray marks in a plain-text email, and what stays of it. A mark only counts where
+# markdown would read it as one, so "C#", "F#", "#1" and a link such as https://ada.dev/#/work are left alone.
+_MARKDOWN = (
+    (re.compile(r"^[ \t]*#{1,6}[ \t]+", re.M), ""),                                # a heading
+    (re.compile(r"^[ \t]*\*[ \t]+", re.M), ""),                                    # a bullet
+    (re.compile(r"(?<![^\s(\"'])(\*{1,3})(?=\S)([^*\n]+?)(?<=\S)\1(?!\w)"), r"\2"),  # bold, italic
+    (re.compile(r"`+([^`\n]+)`+"), r"\1"),                                        # code
+)
+
+
+def _plain_text(text: str) -> str:
+    """The text without markdown. Never an error: what you wrote in your profile must not stop your emails."""
+    for pattern, kept in _MARKDOWN:
+        text = pattern.sub(kept, text)
+    return text
 
 
 def _first_sentence(paragraph: str) -> str:
@@ -220,9 +231,7 @@ def generate_linkedin(company: CompanyProfile, profile: Profile, limit: int = 20
     sections[0] = f"{greeting} thanks for connecting!"
     sections[-1] = profile.first_name  # a message, not a letter: no "Best," block
     message = "\n\n".join(s for s in sections if s) + "\n"
-    _assert_plain_text(note)
-    _assert_plain_text(message)
-    return LinkedInText(note=note, message=message)
+    return LinkedInText(note=_plain_text(note), message=_plain_text(message))
 
 
 def generate_followup(company_name: str, founder_name: Optional[str], profile: Profile, sent_at: datetime,
@@ -243,9 +252,7 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
     body = "\n\n".join(s for s in sections if s) + "\n"
     original = subject or _subject(profile, name)
     reply_subject = original if re.match(r"\s*re\s*:", original, re.I) else f"Re: {original}"
-    _assert_plain_text(body)
-    _assert_plain_text(reply_subject)
-    return EmailDraft(subject=reply_subject, body=body)
+    return EmailDraft(subject=_plain_text(reply_subject), body=_plain_text(body))
 
 
 def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str] = None,
@@ -259,6 +266,4 @@ def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str
     sections = style(company, profile, name, greeting, _role_line(matching_role(role, profile)))
     body = "\n\n".join(s for s in sections if s) + "\n"
     subject = _subject(profile, name, subject)
-    _assert_plain_text(body)
-    _assert_plain_text(subject)
-    return EmailDraft(subject=subject, body=body)
+    return EmailDraft(subject=_plain_text(subject), body=_plain_text(body))

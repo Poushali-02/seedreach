@@ -53,6 +53,13 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.
 - In the scheduled-runs template, the run step has its own 20-minute limit, under the job's (now 25), so a slow run
   is stopped in time for the state (`outreach.db`) to be saved and no draft is written twice on the next run.
+- **Websites are only read from public addresses.** A lead's site, a page it links to or a redirect that leads to a
+  private, loopback, link-local or reserved address is refused before anything is requested from it. New:
+  `seedreach.net` (`public_client()`, `is_public()`) and `NotPublic`, a `ScrapeError`.
+- A `*`, `#` or backtick in `profile.json` no longer stops every email with "Email contains markdown characters".
+  "C#", "F#", "#1" and links such as `https://ada.dev/#/work` are kept as written, and real markdown (`**bold**`,
+  `# Heading`, `* bullet`, code marks) loses its marks. A `role_pitch` such as "a C# engineer" is now named in the
+  default ask, where the generic one was used before.
 
 ## [0.10.1] - 2026-12-21
 

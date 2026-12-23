@@ -14,6 +14,7 @@ from bs4 import BeautifulSoup
 from seedreach.config import Settings
 from seedreach.intelligence.crawlers import Budget, CrawlBudgetSpent, CrawlError, CrawlUnavailable, Firecrawl, Tavily
 from seedreach.enrichment.job_boards import Board, board_urls_in, find_boards
+from seedreach.net import is_private_address, public_client
 from seedreach.utils import domain_of, normalize_url, registered_domain
 
 log = logging.getLogger(__name__)
@@ -47,6 +48,10 @@ _FILE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js
 
 class ScrapeError(Exception):
     """The page could not be fetched or contained no usable HTML."""
+
+
+class NotPublic(ScrapeError):
+    """The address leads to a machine that isn't on the public internet: never read, by any reader."""
 
 
 class ScrapeDeferred(ScrapeError):
@@ -161,7 +166,7 @@ class Scraper:
         self.firecrawl = firecrawl or Firecrawl(settings.firecrawl_api_key, Budget(settings.firecrawl_pages_per_run))
         self.tavily = tavily or Tavily(settings.tavily_api_key, Budget(settings.tavily_searches_per_run))
         self._searched: dict[str, list[tuple[str, str]]] = {}  # domain -> Tavily results, so one search per site
-        self.client = client or httpx.Client(
+        self.client = client or public_client(
             timeout=settings.http_timeout,
             follow_redirects=True,
             headers={
@@ -185,6 +190,8 @@ class Scraper:
                     raise ScrapeError(f"HTTP {exc.response.status_code} for {url}") from exc
                 last = exc
             except httpx.HTTPError as exc:
+                if is_private_address(exc):
+                    raise NotPublic(f"Could not fetch {url}: {exc}") from exc
                 last = exc
         raise ScrapeError(f"Could not fetch {url}: {last}")
 
@@ -207,6 +214,8 @@ class Scraper:
         url = normalize_url(url)
         try:
             page = self._read(url, self._get_html)
+        except NotPublic:
+            raise
         except ScrapeError as plain_error:
             if not self.firecrawl.enabled:
                 raise
