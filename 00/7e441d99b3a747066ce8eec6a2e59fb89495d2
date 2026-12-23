@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "007e441d99b3a747066ce8eec6a2e59fb89495d2",
+  "branch": "fix/tomba-verify-timeout",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"007e441d99b3a747066ce8eec6a2e59fb89495d2","tree":"13f847120d21c734fd2a6fb61924c654f856363d","files":{},"digest":"4dbdeedf3da13939787625ed4ba91c7df32a4d1daa56b0eee8009b3f61e6900c"}
+}
