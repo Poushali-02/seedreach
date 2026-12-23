@@ -112,6 +112,7 @@ cp .env.example .env                     # Windows: copy .env.example .env
 | `HUNTER_API_KEY` | empty | Optional. Hunter finds a founder address the site doesn't show. Free plan: 50 a month; a miss costs nothing. |
 | `PROSPEO_API_KEY`, `TOMBA_API_KEY` + `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID` + `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY` | empty | Optional. More finder services, tried after Hunter in this order. Free plans: about 25 to 100 lookups a month each; a miss costs nothing. |
 | `TOMBA_VERIFY_PER_RUN` | `2` | With Tomba keys: how many guessed `{first}@domain` addresses a run checks with Tomba's Email Verifier (free plan: 50 a month, 10 a day). Only a mailbox Tomba calls valid is drafted to. `0` turns it off. |
+| `TOMBA_VERIFY_TIMEOUT` | `180` | Seconds to wait for one of those checks. They are slow because Tomba asks the company's mail server; its docs say to allow 180. |
 | `FIRECRAWL_API_KEY` | empty | Optional ([firecrawl.dev](https://www.firecrawl.dev), free tier about 1,000 credits a month). Reads a site the plain scraper couldn't (blocked, or built by JavaScript); a readable site never uses it. |
 | `FIRECRAWL_PAGES_PER_RUN` | `20` | Most Firecrawl page reads in one run (1 credit each) |
 | `TAVILY_API_KEY` | empty | Optional ([tavily.com](https://tavily.com), free tier about 1,000 credits a month). When a homepage links no team or about page, searches the company's own site for one. Only pages on that site are read. |

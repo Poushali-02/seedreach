@@ -251,7 +251,8 @@ class EmailFinder:
         self.verify_left -= 1
         try:
             resp = self.client.get(TOMBA_VERIFY_URL, params={"email": email}, headers={
-                "X-Tomba-Key": self.settings.tomba_api_key, "X-Tomba-Secret": self.settings.tomba_secret_key})
+                "X-Tomba-Key": self.settings.tomba_api_key, "X-Tomba-Secret": self.settings.tomba_secret_key},
+                timeout=httpx.Timeout(self.settings.http_timeout, read=self.settings.tomba_verify_timeout))
         except httpx.HTTPError as exc:
             log.warning("Tomba verification failed: %s", exc)
             return None

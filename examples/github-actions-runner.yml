@@ -101,6 +101,7 @@ jobs:
           TOMBA_API_KEY: ${{ secrets.TOMBA_API_KEY }}
           TOMBA_SECRET_KEY: ${{ secrets.TOMBA_SECRET_KEY }}
           TOMBA_VERIFY_PER_RUN: ${{ vars.TOMBA_VERIFY_PER_RUN || '2' }}
+          TOMBA_VERIFY_TIMEOUT: ${{ vars.TOMBA_VERIFY_TIMEOUT || '180' }}
           SNOV_API_USER_ID: ${{ secrets.SNOV_API_USER_ID }}
           SNOV_API_USER_SECRET: ${{ secrets.SNOV_API_USER_SECRET }}
           FINDYMAIL_API_KEY: ${{ secrets.FINDYMAIL_API_KEY }}
