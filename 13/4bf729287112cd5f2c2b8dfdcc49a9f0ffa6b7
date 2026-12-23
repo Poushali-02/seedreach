@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "134bf729287112cd5f2c2b8dfdcc49a9f0ffa6b7",
+  "branch": "fix/public-sites-and-profile-text",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"134bf729287112cd5f2c2b8dfdcc49a9f0ffa6b7","tree":"01a36bd96622d28d012db5e3bf35c8d87fd46dd8","files":{},"digest":"61442b565699d42f546c1ff052c0bf07d42af58640af31e34dafef68635cd37c"}
+}
