@@ -10,7 +10,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 from typing import Any
-from urllib.request import getproxies
+from urllib.request import getproxies, proxy_bypass
 
 import httpcore
 import httpx
@@ -81,23 +81,40 @@ class PublicTransport(httpx.HTTPTransport):
         pool._network_backend = _PublicBackend()
 
 
-def _check_request(request: httpx.Request) -> None:
-    try:
-        public_addresses(request.url.host, request.url.port or 443)
-    except PrivateAddress as exc:
-        raise httpx.ConnectError(str(exc), request=request) from exc
-    except httpcore.ConnectError:
-        pass  # this machine can't look the name up: the proxy will
+class _BehindProxy(httpx.BaseTransport):
+    """For a machine that reaches the web through a proxy. Requests the proxy isn't used for (NO_PROXY, or a scheme
+    without one) are opened here and checked like any other. For the rest the proxy opens the connection, so the
+    name must resolve to a public address here first; a name this machine can't look up is refused."""
+
+    def __init__(self, proxies: dict[str, str]) -> None:
+        self._direct = PublicTransport()
+        self._proxied = {scheme: httpx.HTTPTransport(proxy=url if "://" in url else f"http://{url}")
+                         for scheme, url in proxies.items()}
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        proxied = self._proxied.get(request.url.scheme) or self._proxied.get("all")
+        if proxied is None or proxy_bypass(request.url.host):
+            return self._direct.handle_request(request)
+        try:
+            public_addresses(request.url.host, request.url.port or (443 if request.url.scheme == "https" else 80))
+        except httpcore.ConnectError as exc:
+            raise httpx.ConnectError(str(exc), request=request) from exc
+        return proxied.handle_request(request)
+
+    def close(self) -> None:
+        for transport in (self._direct, *self._proxied.values()):
+            transport.close()
 
 
 def public_client(**kwargs: Any) -> httpx.Client:
     """An httpx.Client that refuses to connect to anything but public addresses, at every redirect.
 
-    Behind an HTTP proxy the proxy opens the connection, so each request is checked before it is sent instead.
+    Behind a proxy, one case can't be checked from here: a name that resolves to a public address on this machine
+    and to a private one on the proxy. Refusing that is the proxy's job.
     """
-    if any(getproxies().get(kind) for kind in ("http", "https", "all")):
-        return httpx.Client(event_hooks={"request": [_check_request]}, **kwargs)
-    return httpx.Client(transport=PublicTransport(), **kwargs)
+    found = getproxies()
+    proxies = {scheme: found[scheme] for scheme in ("http", "https", "all") if found.get(scheme)}
+    return httpx.Client(transport=_BehindProxy(proxies) if proxies else PublicTransport(), **kwargs)
 
 
 def is_private_address(exc: BaseException) -> bool:

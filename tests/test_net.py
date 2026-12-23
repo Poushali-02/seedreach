@@ -88,10 +88,46 @@ def test_a_private_address_is_not_passed_to_firecrawl(site):
     assert calls == []
 
 
-def test_behind_a_proxy_the_request_is_checked_before_it_is_sent(site, monkeypatch):
-    monkeypatch.setattr(net, "getproxies", lambda: {"http": "http://proxy.test:3128"})
+@pytest.fixture
+def proxy(site, monkeypatch):
+    """The same local server as this machine's web proxy; direct.test is listed in NO_PROXY."""
+    url, seen = site
+    monkeypatch.setattr(net, "getproxies", lambda: {"http": url.format("127.0.0.1"), "no": "direct.test"})
+    monkeypatch.setattr(net, "proxy_bypass", lambda host: host == "direct.test")
+    return url, seen
+
+
+def test_behind_a_proxy_only_public_names_are_sent_to_it(proxy, monkeypatch):
+    _, seen = proxy
+    client = net.public_client()
+    assert client.get("http://acme.test/").status_code == 200
+    assert seen == ["acme.testhttp://acme.test/"]  # the full address: it went through the proxy
+    seen.clear()
     with pytest.raises(httpx.ConnectError) as out:
-        net.public_client().get("http://inside.test/")
+        client.get("http://inside.test/")
+    assert net.is_private_address(out.value)
+
+    def unknown(host, port):
+        raise OSError("name not known")
+    monkeypatch.setattr(net, "_resolve", unknown)
+    with pytest.raises(httpx.ConnectError):  # perhaps a name only the proxy knows, on its own network
+        client.get("http://intranet.test/")
+    assert seen == []
+
+
+def test_a_request_that_skips_the_proxy_is_checked_where_it_connects(proxy, monkeypatch):
+    url, seen = proxy
+    answers = iter([["127.0.0.1"], ["10.0.0.5"]])
+    monkeypatch.setattr(net, "_resolve", lambda host, port: next(answers))
+    client = net.public_client(headers={"Connection": "close"})
+    assert client.get(url.format("direct.test") + "/").status_code == 200
+    assert seen == ["direct.test/"]
+    with pytest.raises(httpx.ConnectError) as out:  # the same name, now a private address
+        client.get(url.format("direct.test") + "/")
+    assert net.is_private_address(out.value) and len(seen) == 1
+    with pytest.raises(httpx.ConnectError) as out:  # https has no proxy here
+        monkeypatch.setattr(net, "_resolve", lambda host, port: ["10.0.0.5"])
+        client.get("https://inside.test/")
     assert net.is_private_address(out.value)
 
 
