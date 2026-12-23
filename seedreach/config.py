@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # Guessed {first}@domain addresses checked with Tomba's Email Verifier per run (free plan: 50 a month,
     # 10 a day). Only "valid" counts; the rest stay unverified. 0 turns the check off.
     tomba_verify_per_run: int = 2
+    # Seconds to wait for one check: Tomba asks the company's mail server, and its docs say to allow 180.
+    tomba_verify_timeout: float = 180.0
     snov_api_user_id: str = ""
     snov_api_user_secret: str = ""
     findymail_api_key: str = ""

@@ -27,6 +27,7 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   keys). A bare `{first}@domain` guess is checked with Tomba's Email Verifier, and drafted to only when Tomba
   says the mailbox is valid. Rationed because the free plan has 50 checks a month; out of credits or rate
   limited, checks stop for the run, and an address Tomba withholds at its owner's request skips the company.
+  Each check may take up to `TOMBA_VERIFY_TIMEOUT` seconds (180): Tomba asks the company's mail server.
 - `looking_for` in `profile.json` (optional): the kinds of role you want, one or more of `internship`,
   `full-time`, `part-time` and `junior` (a list, or one as a string). Intern openings are named only when it
   includes `internship`. Any other value is an error. Profiles without it

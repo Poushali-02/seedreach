@@ -565,6 +565,27 @@ def test_tomba_verifier_out_of_credits_is_off_for_the_run(monkeypatch: pytest.Mo
     assert sum("email-verifier" in s for s in seen) == 1 and f.verify_left == 0
 
 
+def test_the_tomba_check_waits_longer_than_other_calls(monkeypatch: pytest.MonkeyPatch):
+    # The verifier asks the company's mail server, so it is slow: only its read timeout is raised.
+    import httpx
+    waits = {}
+
+    def answer(body):
+        def fn(request):
+            waits[request.url.path] = request.extensions["timeout"]
+            return httpx.Response(200, json=body)
+        return fn
+    f, _ = _services({"api.tomba.io/v1/email-finder": answer({"data": {}}),
+                      "api.tomba.io/v1/email-verifier": answer({"data": {"email": {"status": "valid"}}})},
+                     monkeypatch, tomba_verify_timeout=90, **TOMBA_ONLY)
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    assert f.find("shiplog.dev", "Shiplog", "Ada", "Lovelace", []).confidence == "verified"
+    assert waits["/v1/email-verifier"]["read"] == 90
+    assert waits["/v1/email-verifier"]["connect"] == f.settings.http_timeout
+    assert waits["/v1/email-finder"]["read"] < 90
+    assert Settings().tomba_verify_timeout == 180
+
+
 def test_a_tomba_withheld_address_is_not_drafted(monkeypatch: pytest.MonkeyPatch):
     f, _ = _verifier(451, monkeypatch)
     assert f.find("shiplog.dev", "S", "Ada", "L", []) is None and f.opted_out == {"shiplog.dev"}
