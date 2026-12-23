@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "82b0713a4b2a1b44bdd1dced0393709cdf814981",
+  "branch": "fix/audit-1-6",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"82b0713a4b2a1b44bdd1dced0393709cdf814981","tree":"4c6de12d74d0ea1e9b3413493d4fc4812a94d0f5","files":{},"digest":"44bf76551f446508067e9ecb208a51b2802820c435cfd174c11b2d66207eb9c0"}
+}
