@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "dab1401b88718d663a83da8dd014dd11a22fcd95",
+  "branch": "feat/check-gmail-before-drafting",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"dab1401b88718d663a83da8dd014dd11a22fcd95","tree":"04453e84ae41bb1a61d658d9751e7077e144da8f","files":{},"digest":"b41dae8360a609e2ccfa90af1900e6c2dd0c452fea965086f2642090ec5d2f04"}
+}
