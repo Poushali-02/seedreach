@@ -72,6 +72,9 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
 ### Fixed
+- A newer internship on a company's job board no longer hides a new-grad opening from someone who isn't asking for
+  an internship: before, the draft named neither. `wants_internship()` now lives in `seedreach.fields` and can still
+  be imported from `seedreach.outreach.generator`.
 - The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
   `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
   the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.

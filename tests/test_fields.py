@@ -81,6 +81,8 @@ def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing,
     "Growth Engineering Intern", "Design Engineering Intern", "Cloud Compliance Engineering Intern",
     "Summer Intern, Growth Engineering", "Financial Software Engineering Intern", "Health Data Engineering Intern",
     "Clinical Data Science Intern", "Research Scientist Intern, Machine Learning", "Research Intern, AI", "AI Research Intern",
+    "Growth Engineering Summer Intern", "Design Engineering 2027 Summer Internship", "Clinical Data Science PhD Intern",
+    "Intern, Growth Engineering Summer 2027", "AI Research Summer Intern",
 ])
 def test_an_engineer_keeps_technical_openings_that_name_another_field(title):
     role = Role(title, "u1", "ashby:acme", date(2026, 12, 1))
@@ -90,7 +92,8 @@ def test_an_engineer_keeps_technical_openings_that_name_another_field(title):
 
 
 @pytest.mark.parametrize("title", ["Marketing Intern, Engineering", "Market Research Intern, AI", "User Research Intern (AI)",
-                                   "AI Policy Research Intern", "HR Intern, Data Platform"])
+                                   "AI Policy Research Intern", "HR Intern, Data Platform",
+                                   "Growth Engineering Program Manager Intern"])
 def test_an_engineer_is_not_offered_other_jobs_that_mention_engineering(title):
     assert BoardCheck([Role(title, "u1", "ashby:acme")]).best_for(ENGINEER) is None
 
@@ -125,6 +128,17 @@ def test_an_opening_is_named_only_to_its_own_kind_of_candidate():
     ai_marketing = Role("Growth Marketing Intern (AI)", "u4", "ashby:acme", date(2026, 12, 9))
     older = Role("Software Engineering Intern", "u5", "ashby:acme", date(2026, 11, 1))
     assert BoardCheck([ai_marketing, older]).best_for(ENGINEER) == older  # newer and "AI", but not their work
+
+
+def test_an_internship_never_hides_a_new_grad_opening_from_someone_not_asking_for_one():
+    newer = Role("Marketing Intern", "u1", "b", date(2026, 12, 20))
+    older = Role("Marketing Associate, New Grad", "u2", "b", date(2026, 12, 1), internship=False)
+    junior = dataclasses.replace(MARKETING, role_pitch="a marketing associate", looking_for=("junior",))
+    board = BoardCheck([newer, older])
+    assert board.best_for(junior) == older and board.best_for(MARKETING) == newer
+    assert opening_for({"openings": [r.to_dict() for r in board.roles]}, junior).url == "u2"
+    assert BoardCheck([newer]).best_for(junior) == newer  # all there is: for the digest, never the email
+    assert matching_role(newer.title, junior, internship_only=newer.internship) is None
 
 
 def test_shared_research_gives_each_candidate_their_own_opening():

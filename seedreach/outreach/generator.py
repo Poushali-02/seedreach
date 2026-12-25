@@ -15,34 +15,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from seedreach.fields import is_technical, role_sought, title_fits
+from seedreach.fields import INTERN_RE, is_technical, title_fits, wants_internship
 from seedreach.intelligence.extractor import CompanyProfile
 from seedreach.profile import Profile
 from seedreach.utils import display_name, strip_markdown
 
 DEFAULT_ASK = "Would you be open to a quick chat about joining {company}?"
 _SENTENCE = re.compile(r"(.+?[.!?])(?=\s+[A-Z(\"']|\s*$)", re.S)
-_INTERN_RE = re.compile(r"\b(intern(ship)?s?|co-?op|apprentice(ship)?|trainee)\b", re.I)
 _LEGACY_INTERN_SUBJECT = "internship inquiry - {company}"
-# _INTERN_RE, except a past one: "an ex-intern turned engineer", "a former intern" don't ask for an internship
-_INTERN_SOUGHT = re.compile(r"(?<!ex-)(?<!former )" + _INTERN_RE.pattern, re.I)
-
-
-def wants_internship(profile: Profile) -> bool:
-    """True when the candidate asks for an internship, co-op or apprenticeship.
-
-    `profile.looking_for` decides when set: yes when it includes "internship", no for any mix of "full-time",
-    "part-time" and "junior". Older profiles
-    without it are guessed from the head of `role_pitch` (see `seedreach.fields.role_sought`): an internship mentioned as
-    background ("an engineer, after my internship at Acme") doesn't count, and `ask` is never read.
-    """
-    kinds = profile.looking_for or ()
-    if isinstance(kinds, str):  # a Profile built in code rather than by load_profile
-        kinds = (kinds,)
-    kinds = [str(kind).strip().lower() for kind in kinds if str(kind).strip()]
-    if kinds:
-        return "internship" in kinds
-    return bool(_INTERN_SOUGHT.search(role_sought(profile.role_pitch or "")))
 
 
 def matching_role(role: Optional[str], profile: Profile, *, internship_only: Optional[bool] = None) -> Optional[str]:
@@ -50,7 +30,7 @@ def matching_role(role: Optional[str], profile: Profile, *, internship_only: Opt
     it's another kind of work: a marketing candidate's email never names a backend opening."""
     if not role or title_fits(role, profile) is False:
         return None
-    is_intern = internship_only if internship_only is not None else bool(_INTERN_RE.search(role))
+    is_intern = internship_only if internship_only is not None else bool(INTERN_RE.search(role))
     if is_intern and not wants_internship(profile):
         return None
     return role

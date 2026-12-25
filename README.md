@@ -366,7 +366,8 @@ notes across monorepo packages. Would love to connect.
   is engineering, AI and data; for a marketing one, marketing. Openings in other fields aren't mentioned. Set `CHECK_JOB_BOARDS=0` to turn this off.
   Boards only list open postings, but an opening can stay up for months or years after anyone reads
   applications, so internships first posted more than 60 days ago (`MAX_ROLE_AGE_DAYS`, 0 for no limit)
-  aren't named. Among the rest the newest wins, and the digest shows when it was posted. A role whose
+  aren't named. Among the rest the newest wins (new-grad openings before internships if you aren't asking for one), and the
+  digest shows when it was posted. A role whose
   board gives no date is kept. "Open" means the company hasn't taken the posting down, not that it's
   still reading applications.
 - **Any kind of role**: `role_pitch` decides what your emails talk about (then `intro`, `experience` and `stack`,

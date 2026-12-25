@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from seedreach.fields import is_technical, title_fits
+from seedreach.fields import is_technical, title_fits, wants_internship
 from seedreach.profile import Profile
 
 log = logging.getLogger(__name__)
@@ -124,8 +124,13 @@ class BoardCheck:
 
     def best_for(self, profile: Profile, max_age_days: int = 0, today: Optional[date] = None) -> Optional[Role]:
         """The role to name in this candidate's email, from `roles_for`: for a technical profile backend, AI and data
-        first (like `best_role`), then the newest; for anyone else the newest. None if there is none."""
+        first (like `best_role`), then the newest; for anyone else the newest. None if there is none.
+
+        An internship comes last for someone who isn't asking for one, so it never hides a new-grad opening. It is
+        still returned when it's all there is, for the digest; `matching_role` keeps it out of the email."""
         roles = self.recent(self.roles_for(profile), max_age_days, today)
+        if not wants_internship(profile):
+            roles = [r for r in roles if not r.internship] or roles
         if is_technical(profile):
             return self._preferred(roles)
         return max(roles, key=lambda r: r.posted.toordinal() if r.posted else 0, default=None)

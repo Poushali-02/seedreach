@@ -56,10 +56,14 @@ _INDUSTRY = re.compile(
     r"(?!\w))", re.I)
 _ENGINEER = re.compile(r"(?<!business )\b(engineer|developer|programmer|sde|swe)\b", re.I)
 # "a growth engineering intern", "Summer Intern, Design Engineering": the words before it say which engineering.
+# A season, year or degree may come in between: "Growth Engineering Summer 2027 Intern".
+_WHEN = (r"(?:[\s/]+(?:spring|summer|fall|autumn|winter|off[- ]cycle|20\d\d|ph\.?d\.?|msc?|bsc?|mba|undergrad(?:uate)?|"
+         r"graduate|bachelor'?s|master'?s|student|remote|paid|part[- ]time|full[- ]time|\d+[- ]months?))*")
 _JOB_WORD = r"(?:intern(?:ship)?s?|co-?op|trainee|apprentice(?:ship)?|associate|new[ -]grad(?:uate)?|graduate)\b"
-_ENGINEERING_JOB = re.compile(rf"(?<!business )\b(?:engineering|data science)\b(?=\s+{_JOB_WORD}|\s*$)", re.I)
+_ENGINEERING_JOB = re.compile(
+    rf"(?<!business )\b(?:engineering|data science)\b(?={_WHEN}(?:[\s/]+{_JOB_WORD}|\s*$))", re.I)
 # "Research Scientist Intern, Machine Learning" is technical research; market, user or social research isn't.
-_RESEARCH_JOB = re.compile(rf"\bresearch(?:er)?\s+(?:scientist|assistant|fellow|{_JOB_WORD})", re.I)
+_RESEARCH_JOB = re.compile(rf"\bresearch(?:er)?\b{_WHEN}\s+(?:scientist|assistant|fellow|{_JOB_WORD})", re.I)
 _PEOPLE_RESEARCH = re.compile(r"\b(?:market|user|customer|consumer|social|policy|\w*psycholog\w+|sociolog\w+|"
                               r"anthropolog\w+|behaviou?ral)\b", re.I)
 
@@ -72,6 +76,9 @@ _PITCH_BACKGROUND = re.compile(
     re.I,
 )
 _BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+INTERN_RE = re.compile(r"\b(intern(ship)?s?|co-?op|apprentice(ship)?|trainee)\b", re.I)
+# INTERN_RE, except a past one: "an ex-intern turned engineer", "a former intern" don't ask for an internship
+_INTERN_SOUGHT = re.compile(r"(?<!ex-)(?<!former )" + INTERN_RE.pattern, re.I)
 
 
 def role_sought(role_pitch: str) -> str:
@@ -81,6 +88,23 @@ def role_sought(role_pitch: str) -> str:
     text = _BRACKETED.sub(" ", role_pitch)
     match = _PITCH_BACKGROUND.search(text)
     return text[: match.start()] if match else text
+
+
+def wants_internship(profile: Profile) -> bool:
+    """True when the candidate asks for an internship, co-op or apprenticeship.
+
+    `profile.looking_for` decides when set: yes when it includes "internship", no for any mix of "full-time",
+    "part-time" and "junior". Older profiles without it are guessed from the head of `role_pitch` (see
+    `role_sought`): an internship mentioned as background ("an engineer, after my internship at Acme") doesn't
+    count, and `ask` is never read.
+    """
+    kinds = profile.looking_for or ()
+    if isinstance(kinds, str):  # a Profile built in code rather than by load_profile
+        kinds = (kinds,)
+    kinds = [str(kind).strip().lower() for kind in kinds if str(kind).strip()]
+    if kinds:
+        return "internship" in kinds
+    return bool(_INTERN_SOUGHT.search(role_sought(profile.role_pitch or "")))
 
 
 def fields_in(text: str) -> list[str]:
