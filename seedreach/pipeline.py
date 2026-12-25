@@ -20,6 +20,7 @@ from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Ex
 from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
 from seedreach.intelligence.plain_opener import PlainOpener, write_plain_opener
 from seedreach.intelligence.subject import write_subject
+from seedreach.outreach.already_emailed import already_emailed
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin, matching_role
 from seedreach.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from seedreach.profile import load_profile
@@ -95,6 +96,7 @@ class Finding:
     founder_linkedin: Optional[str] = None  # the founder's LinkedIn profile, from their YC page (YC leads only)
     openings: list[Role] = field(default_factory=list)  # every recent internship on its board, any kind of work
     plain: PlainOpener = field(default_factory=PlainOpener)  # opener for candidates who aren't technical
+    site_domain: str = ""  # where the site really is, when `url` redirects to another domain
 
     def to_dict(self) -> dict[str, object]:
         """Plain JSON-ready data, for callers outside Python's type system (an MCP tool result, say)."""
@@ -225,6 +227,14 @@ class Pipeline:
         self._record("INFO", domain, f"skipped: {reason}")
         return Result(domain, "skipped", reason)
 
+    def _in_mailbox(self, domain: str, address: str = "", site_domain: str = "") -> Optional[str]:
+        """Why not to write to this company, when your own Gmail shows you already did (by hand, or with another
+        tool), else None. Only for a pipeline that saves drafts, and only when the saved token can read mail."""
+        if not (self.drafting and not self.dry_run and self.settings.track_mailbox and self.can_read_mail):
+            return None
+        found = already_emailed(self.gmail, domain, address, site_domain)
+        return found.reason() if found else None
+
     def process(self, url: str, source: str, name_hint: Optional[str] = None, force: bool = False) -> Result:
         """Research a company and, if it's worth writing to, save the email as a Gmail draft (what `run` does)."""
         return self._guarded(url, source, lambda trace: self._process(url, source, name_hint, force, trace))
@@ -281,6 +291,11 @@ class Pipeline:
             return Result(domain, "duplicate", f"already {status}")
         if kind := non_company_kind(urlparse(url).hostname or ""):  # free: no scrape, no LLM call
             return self._skip(domain, url, source, _not_company_site(kind))
+        try:  # before anything is spent on the company
+            if why := self._in_mailbox(domain):
+                return self._skip(domain, url, source, why)
+        except GmailError as exc:  # draft() asks again, and drafts nothing without an answer
+            self._record("WARNING", domain, f"could not check Gmail for earlier emails: {exc}")
         facts = None
         if self.settings.max_employees and self.company_facts.enabled:  # only with an Apollo key
             with trace.timed("size"):
@@ -426,7 +441,7 @@ class Pipeline:
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
                        role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
                        subject=subject, role_is_internship=role_is_internship, founder_linkedin=founder_linkedin,
-                       openings=openings, plain=plain)
+                       openings=openings, plain=plain, site_domain=page.domain)
 
     def _count_usage(self, trace: Trace) -> None:
         """Add the extractor's latest call to the trace."""
@@ -451,6 +466,15 @@ class Pipeline:
         if self.db.email_taken(email.email):
             return replace(self._skip(domain, found.url, found.source, f"email {email.email} already drafted",
                                       company_name=found.company.company_name, founder_name=found.founder), **about)
+        # again, now that the address and any redirect are known: both can be on another domain, and research may be old
+        try:
+            why = self._in_mailbox(domain, email.email, found.site_domain)
+        except GmailError as exc:
+            self._record("ERROR", domain, f"could not check Gmail for earlier emails: {exc}")
+            return Result(domain, "error", f"could not check Gmail for earlier emails: {exc}")
+        if why:
+            return replace(self._skip(domain, found.url, found.source, why, company_name=found.company.company_name,
+                                      founder_name=found.founder), **about)
         draft_role = matching_role(found.role, self.profile, internship_only=found.role_is_internship)
         draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject,
                                question=found.plain.question, plain_subject=found.plain.subject_line)
