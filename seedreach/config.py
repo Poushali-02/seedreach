@@ -148,7 +148,8 @@ class Settings(BaseSettings):
     job_alert_days: int = 3  # how far back to look for alert emails
     # After each real run, check which drafts you sent and which got a reply or bounced (`status` shows it).
     # Sent, replies and bounces need read access, used only if your Gmail token already has it (JOB_ALERTS=1
-    # gives it); without it, only "draft gone" is seen. 0 turns the tracker off.
+    # gives it); without it, only "draft gone" is seen. With it, a company already in your Sent or Drafts is
+    # skipped before drafting. 0 turns both off.
     track_mailbox: bool = True
     # One follow-up draft, in the same Gmail conversation, for companies you emailed this many days ago that
     # haven't replied (needs the tracker's read access). 0 turns follow-ups off.

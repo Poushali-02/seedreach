@@ -17,6 +17,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
+- **No second email to a company you already wrote to yourself.** Before researching a company, and again before
+  saving a draft, seedreach looks for it in your Gmail Sent and Drafts, so emails written by hand or drafted by
+  another tool count too. It needs read access, used only if the saved Gmail token already has it, and reads the
+  date and recipients only. If Gmail can't be read, nothing is drafted and the company is retried next run.
+  `TRACK_MAILBOX=0` turns it off, and research-only pipelines and dry runs never touch the mailbox.
+  New: `seedreach.outreach.already_emailed.already_emailed()` and `AlreadyEmailed`.
 - **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
   profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
   taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with
