@@ -48,6 +48,10 @@ QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad wee
     ("an intern", "a former marketing intern, now a software developer", True),
     ("an intern", "a marketing intern last summer, now a software developer", True),
     ("a marketing intern, developer tools", "", False),
+    ("an intern", "a marketing intern working with a software engineer", False),  # someone else's job
+    ("an intern", "a marketing student at a developer tools startup", False),
+    ("an intern", "a finance student and self-taught developer", True),
+    ("an intern", "a design student with two years as a web developer", True),
     ("an intern", "a Computer Science student who tried software sales", True),
     ("a UX research intern", "", False),
     ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
@@ -76,6 +80,9 @@ def test_when_nothing_says_a_github_link_decides():
     ("Finance Intern", False, False, False),
     ("Software Sales Intern", False, False, False),
     ("HR Intern, Marketing Team", False, False, False),  # the job, not the team
+    ("Marketing - HR Intern", False, False, False),
+    ("Engineering: Marketing Intern", False, True, False),
+    ("Marketing | Backend Engineering Intern", True, False, False),
     ("Marketing Intern for User Research", False, True, False),
     ("Summer Intern, Marketing", False, True, False),
     ("Summer Intern", None, None, None),  # doesn't say
