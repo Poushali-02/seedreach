@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, Protocol
+from typing import Iterable, Optional, Protocol
 
 from seedreach.outreach.gmail_client import header_date
 
@@ -36,26 +36,29 @@ class AlreadyEmailed:
         return f"already emailed{on} (in your Gmail Sent)" if self.sent else "already has a draft in your Gmail"
 
 
-def _wrote_to(headers: dict[str, str], domain: str, address: str) -> bool:
+def _wrote_to(headers: dict[str, str], domains: Iterable[str], address: str) -> bool:
     """Whether a person at the company is among the recipients. Gmail's search also matches names and longer domains."""
     for to in _ADDRESS.findall(" ".join(headers.get(h, "") for h in ("to", "cc", "bcc")).lower()):
         local, _, host = to.rpartition("@")
         if to == address:
             return True
-        if (host == domain or host.endswith("." + domain)) and not _AUTOMATED.match(local):
+        if not _AUTOMATED.match(local) and any(host == d or host.endswith("." + d) for d in domains):
             return True
     return False
 
 
-def already_emailed(mailbox: Mailbox, domain: str, address: str = "") -> Optional[AlreadyEmailed]:
-    """The latest email in Sent, or else the latest draft, to anyone at `domain` or to `address` (which may be on
-    another domain). None when there is neither. Raises GmailError when Gmail can't be read."""
-    domain, address = domain.lower(), address.lower()
-    targets = [domain] + ([address] if address and not address.endswith("@" + domain) else [])
+def already_emailed(mailbox: Mailbox, domain: str, address: str = "",
+                    site_domain: str = "") -> Optional[AlreadyEmailed]:
+    """The latest email in Sent, or else the latest draft, to anyone at `domain` or `site_domain` (where the site
+    redirects to, if elsewhere), or to `address` (which may be on another domain). None when there is neither.
+    Raises GmailError when Gmail can't be read."""
+    address = address.lower()
+    domains = list(dict.fromkeys(d.lower() for d in (domain, site_domain) if d))
+    targets = domains + ([address] if address and address.rpartition("@")[2] not in domains else [])
     recipients = " ".join(f"{field}:{t}" for t in targets for field in ("to", "cc", "bcc"))
     for sent in (True, False):
         found = mailbox.message_headers(f"in:{'sent' if sent else 'drafts'} {{{recipients}}}", HEADERS, limit=20)
         for headers in found:  # newest first
-            if _wrote_to(headers, domain, address):
+            if _wrote_to(headers, domains, address):
                 return AlreadyEmailed(sent, header_date(headers.get("date", "")))
     return None

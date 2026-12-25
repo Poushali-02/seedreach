@@ -84,6 +84,13 @@ def test_an_address_on_another_domain_is_searched_too():
     assert "to:ada@lovelace.dev" in mailbox.queries[-1] and "to:useshiplog.com" in mailbox.queries[-1]
 
 
+def test_the_domain_a_site_redirects_to_is_searched_too():
+    mailbox = Mailbox(sent=[{"to": "grace@shiplog.dev"}])
+    assert already_emailed(mailbox, "useshiplog.com", "ada@shiplog.dev") is None  # someone else at that domain
+    assert already_emailed(mailbox, "useshiplog.com", "ada@shiplog.dev", "Shiplog.dev")
+    assert "to:shiplog.dev" in mailbox.queries[-1] and "ada@shiplog.dev" not in mailbox.queries[-1]
+
+
 @pytest.mark.parametrize("box", [{"sent": [MAIL]}, {"drafts": [MAIL]}])
 def test_pipeline_skips_it_before_spending_anything(tmp_path: Path, box):
     mailbox = Mailbox(**box)
@@ -109,6 +116,23 @@ def test_draft_checks_again_with_the_address(tmp_path: Path):
     mailbox.sent = [{"to": "ada@lovelace.dev", "date": MAIL["date"]}]  # written to by hand since the research
     out = pipe.draft(found)
     assert out.outcome == "skipped" and out.company == found.company.company_name and mailbox.saved == []
+
+
+def test_a_colleague_at_the_redirected_domain_counts(tmp_path: Path):
+    mailbox = Mailbox(sent=[{"to": "grace@shiplog.dev", "date": MAIL["date"]}])
+    pipe = _pipe(tmp_path, mailbox)
+    read = pipe.scraper.fetch
+
+    def redirected(url):
+        page = read(url)
+        page.url, page.domain = "https://shiplog.dev", "shiplog.dev"
+        return page
+
+    pipe.scraper = NS(fetch=redirected)
+    pipe.finder = NS(find=lambda *a: EmailResult("ada@shiplog.dev", "apollo", "verified"))
+    out = pipe.process(SITE, "hn")
+    assert out.outcome == "skipped" and out.detail.startswith("already emailed") and mailbox.saved == []
+    assert out.domain == "useshiplog.com" and pipe.db.status_of("useshiplog.com") == "skipped"
 
 
 def test_no_answer_from_gmail_means_no_draft_and_a_retry(tmp_path: Path):
