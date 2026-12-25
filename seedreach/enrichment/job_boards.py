@@ -139,13 +139,13 @@ class BoardCheck:
 
 def opening_for(found: Mapping[str, Any], profile: Profile) -> Optional[Role]:
     """The opening to name in this candidate's email, from a Finding's `to_dict()`: research is done once and shared,
-    but a marketing and a backend candidate should each hear about their own kind of opening. Data saved before
-    `openings` existed only has the engineering `role`. Pass the result to `matching_role` before naming it."""
+    but a marketing and a backend candidate should each hear about their own kind of opening. Data with no
+    `openings` (saved before they were kept) may still have the engineering `role`. Pass the result to `matching_role` before naming it."""
     def day(value: object) -> Optional[date]:
         return _posted(value) if isinstance(value, str) else None
 
     openings = found.get("openings")
-    if openings is None:
+    if not openings:
         title = found.get("role")
         if not title or title_fits(title, profile) is False:
             return None

@@ -101,6 +101,7 @@ def test_shared_research_gives_each_candidate_their_own_opening():
     assert opening_for(found, PSYCHOLOGY) is None
     before = {k: v for k, v in found.items() if k != "openings"}  # saved before every opening was kept
     assert opening_for(before, ENGINEER).title == "Backend Intern" and opening_for(before, MARKETING) is None
+    assert opening_for(before | {"openings": []}, ENGINEER).title == "Backend Intern"  # a Finding built by hand
     assert opening_for({"openings": []}, ENGINEER) is None and opening_for({}, ENGINEER) is None
 
 
