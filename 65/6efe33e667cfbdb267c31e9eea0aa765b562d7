@@ -1,0 +1,9 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.9.1",
+  "base_commit_sha": "656efe33e667cfbdb267c31e9eea0aa765b562d7",
+  "branch": "feat/optional-stack",
+  "prompts": {},
+  "integrity": {"v":1,"commit":"656efe33e667cfbdb267c31e9eea0aa765b562d7","tree":"13f847120d21c734fd2a6fb61924c654f856363d","files":{},"digest":"e5e17a9f5a5fe12e4cb46a63dedc31b0ff814d4fc0dfdaf444fcfa597851b48c"}
+}
