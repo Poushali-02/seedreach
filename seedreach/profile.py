@@ -10,7 +10,7 @@ from typing import Any
 
 from seedreach.config import find_root
 
-_REQUIRED = ("name", "intro", "role_pitch", "experience", "stack")
+_REQUIRED = ("name", "intro", "role_pitch", "experience")
 # The kinds of role a candidate can ask for (`looking_for`, one or more). None given means not said: the engine
 # guesses from role_pitch. "junior" is an entry-level full-time role; only "internship" asks for intern openings.
 LOOKING_FOR = ("internship", "full-time", "part-time", "junior")
@@ -26,7 +26,7 @@ class Profile:
     intro: str  # e.g. "a Computer Science student (graduating 2028) based in Berlin"
     role_pitch: str  # completes "I'd love to join <Company> as ..."
     experience: str  # one or two sentences on your most relevant experience
-    stack: str
+    stack: str = ""  # optional: a long email leaves its stack sentence out without it
     # core_domain -> paragraphs; "Other" is the fallback. Optional: without a project, emails quote `experience`.
     projects: dict[str, list[str]] = field(default_factory=dict)
     portfolio: str = ""
@@ -99,6 +99,7 @@ def load_profile(path: Path | None = None) -> Profile:
     if missing:
         raise ProfileError(f"Missing required field(s) in {path.name}: {', '.join(missing)}")
 
+    data["stack"] = data.get("stack") or ""  # null means none, like leaving it out
     if data.get("email_style", "short") not in ("short", "long"):
         raise ProfileError(f'"email_style" in {path.name} must be "short" or "long".')
     if "looking_for" in data:

@@ -6,6 +6,8 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Changed
+- `stack` in `profile.json` is optional. Without it, a long email leaves out "My core stack is ..."; short emails
+  never used it. `Profile.stack` is then `""`.
 - Drafts no longer assume you want an internship (#115). With no `ask`, the short email's last line comes from
   `role_pitch` ("I'd love to join Acme as a backend engineer. Would you be open to a quick chat?"); the default
   `subject` is now "Joining {company}", and the old "Internship inquiry - {company}" is replaced by it when
