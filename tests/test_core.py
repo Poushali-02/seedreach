@@ -372,10 +372,11 @@ def test_email_finder_order_and_site_pattern(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
     # the founder's own address on the site beats everything else
     r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "ada@x.com", "hello@x.com"])
-    assert (r.email, r.confidence) == ("ada@x.com", "on site")
+    assert (r.email, r.confidence, r.is_pattern) == ("ada@x.com", "on site", False)
     # someone else's first.last address shows the format: the founder's address follows it
     r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "hello@x.com"])
     assert (r.email, r.confidence, r.is_guess) == ("ada.lovelace@x.com", "pattern from site", False)
+    assert r.is_pattern
     r = f.find("x.com", "X", "Ada", None, ["maria@x.com"])
     assert (r.email, r.confidence) == ("ada@x.com", "pattern from site")
     # first.last needs a last name; without one, fall back to what the site prints
@@ -1671,6 +1672,41 @@ def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):
     pipe.settings = Settings(allow_guessed_emails=True)
     pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "guess"))
     assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+
+
+def test_pattern_address_is_drafted_unless_switched_off(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.pipeline import Result
+
+    def pipeline(name: str, settings: Settings, confidence: str = "pattern from site", source: str = "heuristic"):
+        (tmp_path / name).mkdir()
+        pipe = _traced_pipeline(tmp_path / name, "Shiplog was started by Ada.")
+        pipe.settings = settings
+        pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", source, confidence))
+        return pipe
+
+    off = Settings(draft_pattern_emails=False)
+    assert pipeline("default", Settings()).process("https://useshiplog.com", "hn").outcome == "drafted"
+
+    pipe = pipeline("off", off)
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.draft is None
+    assert r.detail == "needs contact: guessed ada@useshiplog.com from the site's address format, not verified"
+    assert pipe.db.stats()["drafted"] == 0
+    (row,) = pipe.db.needs_contact()  # listed for LinkedIn instead, with the note ready to paste
+    assert (row["domain"], row["founder_name"]) == ("useshiplog.com", "Ada")
+    (saved,) = pipe.db.linkedin_texts("useshiplog.com")
+    assert r.linkedin and saved["linkedin_note"] == r.linkedin.note
+
+    # research-only callers get the same answer
+    assert isinstance(pipeline("find", off).find("https://useshiplog.com", "hn"), Result)
+    # allowing bare guesses doesn't allow these: the two settings are separate
+    both = Settings(draft_pattern_emails=False, allow_guessed_emails=True)
+    assert pipeline("both", both).process("https://useshiplog.com", "hn").outcome == "skipped"
+    # only this kind of address is affected
+    assert pipeline("on-site", off, "on site", "mailto").process("https://useshiplog.com", "hn").outcome == "drafted"
+    assert pipeline("verified", off, "verified", "hunter").process("https://useshiplog.com", "hn").outcome == "drafted"
 
 
 def test_founder_not_on_the_page_is_not_used(tmp_path: Path):

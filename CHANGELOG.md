@@ -28,6 +28,11 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `Role.to_dict()`, `Finding.openings` and `Finding.plain` (`openings`, `plain_question` and `plain_subject` in
   `to_dict()`), and `question=` / `plain_subject=` on `generate_email()` and `question=` on `generate_linkedin()`.
   `matching_role()` also drops an opening in another field.
+- **`DRAFT_PATTERN_EMAILS`** (on by default, so nothing changes unless you set it to `0`): whether to draft to an
+  address made from the founder's name and the format of the site's other addresses (the site shows `sam.lee@`, so
+  `ada.lovelace@`). Nobody has checked that such an address exists. With `0` the company goes under *Needs a
+  contact* with its LinkedIn note, like a bare guess, and no subject line is written for it. It applies to
+  `find()` and `find_leads()` too. New: `EmailResult.is_pattern`.
 - **No second email to a company you already wrote to yourself.** Before researching a company, and again before
   saving a draft, seedreach looks for it in your Gmail Sent and Drafts, so emails written by hand or drafted by
   another tool count too. It needs read access, used only if the saved Gmail token already has it, and reads the
