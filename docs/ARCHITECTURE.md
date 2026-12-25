@@ -54,7 +54,8 @@ python main.py run --limit 5
       inbox (`seedreach/enrichment/email_finder.py`). Support and role inboxes (`refunds@`, `support@`,
       `billing@`, ...) are never used (`is_role_inbox`). A bare `{first}@domain` guess is recorded as
       "needs contact" instead of drafted, unless `ALLOW_GUESSED_EMAILS` is set. So is a generic inbox
-      (`hello@`, `info@`) when a founder is known, unless `GENERIC_INBOX` says otherwise.
+      (`hello@`, `info@`) when a founder is known, unless `GENERIC_INBOX` says otherwise, and an address in the
+      site's format when `DRAFT_PATTERN_EMAILS=0` (by default it is drafted).
       Only a company that passes all of this gets a subject line, from a separate small prompt that sees
       the name, summary and hook, never the site (`seedreach/intelligence/subject.py`). Kept apart from
       step 4 on purpose: inside it, the subject changed the stage judgement. A subject with job-ad wording,

@@ -127,6 +127,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     headless: bool = False  # set on servers/CI: never open a browser for Gmail sign-in
     allow_guessed_emails: bool = False  # draft to {first}@domain guesses with no evidence (most bounce or go unread)
+    # Draft to an address made from the founder's name and the format of the site's other addresses (the site shows
+    # sam.lee@, so ada.lovelace@)? Nobody has checked that it exists. Off: the company goes under "Needs a contact".
+    draft_pattern_emails: bool = True
     # Draft to a generic inbox (hello@, info@, contact@, team@)? "no_founder" (default): only when the site
     # names no founder; when it does, the company goes under "Needs a contact" so you can reach the founder
     # directly. "always": the old behaviour. "never": never. founders@ always counts as the founders' own.
