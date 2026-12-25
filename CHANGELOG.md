@@ -6,6 +6,8 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Changed
+- `stack` in `profile.json` is optional. Without it, a long email leaves out "My core stack is ..."; short emails
+  never used it. `Profile.stack` is then `""`.
 - Drafts no longer assume you want an internship (#115). With no `ask`, the short email's last line comes from
   `role_pitch` ("I'd love to join Acme as a backend engineer. Would you be open to a quick chat?"); the default
   `subject` is now "Joining {company}", and the old "Internship inquiry - {company}" is replaced by it when
@@ -20,6 +22,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `ada.lovelace@`). Nobody has checked that such an address exists. With `0` the company goes under *Needs a
   contact* with its LinkedIn note, like a bare guess, and no subject line is written for it. It applies to
   `find()` and `find_leads()` too. New: `EmailResult.is_pattern`.
+- **No second email to a company you already wrote to yourself.** Before researching a company, and again before
+  saving a draft, seedreach looks for it in your Gmail Sent and Drafts, so emails written by hand or drafted by
+  another tool count too. It needs read access, used only if the saved Gmail token already has it, and reads the
+  date and recipients only. If Gmail can't be read, nothing is drafted and the company is retried next run.
+  `TRACK_MAILBOX=0` turns it off, and research-only pipelines and dry runs never touch the mailbox.
+  New: `seedreach.outreach.already_emailed.already_emailed()` and `AlreadyEmailed`.
 - **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
   profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
   taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with
