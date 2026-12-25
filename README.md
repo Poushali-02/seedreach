@@ -619,6 +619,7 @@ seedreach/config.py          Pydantic settings (.env)
 seedreach/profile.py         loads and validates profile.json
 seedreach/db.py              SQLite dedupe + status + event log + run traces
 seedreach/trace.py           per-company record of each step: time, tokens, what it saw
+seedreach/net.py             HTTP client for lead websites: public addresses only
 seedreach/pipeline.py        orchestration
 seedreach/sourcing/          hacker_news.py, product_hunt.py (BaseSourcingProvider)
 seedreach/intelligence/      scraper.py, extractor.py

@@ -132,6 +132,7 @@ current folder or `SEEDREACH_HOME` (`find_root` in `seedreach/config.py`).
 | `seedreach/followups.py` | One follow-up draft per quiet company, in the same Gmail thread as the first email |
 | `seedreach/sourcing/` | Lead sources: one module per source |
 | `seedreach/intelligence/` | `scraper.py` (HTML to text) and `extractor.py` (LLM to `CompanyProfile`) |
+| `seedreach/net.py` | The HTTP client the scraper uses: public addresses only, checked at every redirect |
 | `seedreach/enrichment/` | `email_finder.py`, `job_boards.py` (open internships on public job boards) and `company_facts.py` (company size from Apollo) |
 | `seedreach/outreach/` | `generator.py` (email, follow-up and LinkedIn note text) and `gmail_client.py` (creates drafts, never sends; reads job-alert emails only with `JOB_ALERTS=1`, and message dates for the tracker only if the token already allows reading) |
 | `tests/test_core.py`, `tests/test_job_boards.py` | Tests; every network and LLM call is faked (job-board fixtures are recorded real responses) |
