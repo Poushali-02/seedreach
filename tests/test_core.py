@@ -1423,7 +1423,7 @@ def _traced_pipeline(tmp_path: Path, founder_text: str):
         url=url, domain="useshiplog.com", text=founder_text, pages=[url, url + "/about"], truncated=True))
     pipe.extractor = FakeExtractor()
     pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "pattern from site"))
-    pipe.gmail = NS(create_draft=lambda *a: "draft-1")
+    pipe.gmail, pipe.can_read_mail = NS(create_draft=lambda *a: "draft-1"), False
     pipe.company_facts = NS(enabled=False, lookup=lambda domain: None)  # no Apollo key
     return pipe
 

@@ -26,7 +26,9 @@ python main.py run --limit 5
    `Finding` (or a skip); `draft` does 7 and 8. `Pipeline.find` and `find_leads` run `research` only, for
    callers that write the message themselves (`drafting=False` never signs in to Gmail):
    1. Normalises the URL to a domain and checks the database. A company that was drafted or skipped
-      before counts as a `duplicate` and is never contacted twice.
+      before counts as a `duplicate` and is never contacted twice. With Gmail read access, a company you
+      already wrote to yourself is skipped here too, before anything is spent on it, and `draft` asks once more
+      when the address is known (`seedreach/outreach/already_emailed.py`: Sent and Drafts, headers only).
    2. With an Apollo key, looks up the company's headcount and skips it if it's over `MAX_EMPLOYEES`,
       before any scraping or LLM call (`seedreach/enrichment/company_facts.py`). Unknown companies are kept.
    3. Scrapes the homepage plus up to three Team, About or Contact pages (`seedreach/intelligence/scraper.py`).

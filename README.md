@@ -196,11 +196,15 @@ each company it drafted to and records where it stands:
   permission. The tracker uses it **only if your saved Gmail token already has it** (turning on
   `JOB_ALERTS=1` once gives it), so it never asks you to sign in again. It reads message dates only, never
   the text of your emails.
+- **It also stops second emails.** With the same read permission, seedreach looks in Sent and Drafts before it
+  researches a company, and again before it saves a draft. If you already wrote to someone there, by hand or
+  with another tool, the company is skipped ("already emailed on 2026-12-01"). It reads the date and recipients
+  only. If Gmail can't be read at that moment, nothing is drafted and the company is tried again next run.
 - `mark` takes any of the stages above, for example to record a reply that came from a different address.
 - `status` shows how many companies are at each stage, plus the ones that replied or moved on.
 - `export --csv` writes every draft with its stage and dates. The file holds email addresses, so keep it
   out of git.
-- `TRACK_MAILBOX=0` turns the tracker off.
+- `TRACK_MAILBOX=0` turns the tracker and the check for earlier emails off.
 
 ### Follow-ups
 
@@ -411,7 +415,8 @@ notes across monorepo packages. Would love to connect.
     open ones in December 2026). Most apply links go to Workday or Greenhouse rather than the company's site, so
     these openings don't become drafts. The lists are renamed each year (`Summer2027-…`), so update the setting
     when a new one starts.
-- **Dedupe**: one row per registrable domain, plus a unique index on drafted emails. Drafted and skipped
+- **Dedupe**: one row per registrable domain, plus a unique index on drafted emails, plus your own Gmail Sent and
+  Drafts when seedreach may read them (see the tracker above). Drafted and skipped
   companies are never processed again (use `target <url> --force` to retry a skipped one). LLM or Gmail
   outages, and any unexpected error in one company, are not recorded as skips, so those companies are
   retried next time; the run carries on with the next company.
