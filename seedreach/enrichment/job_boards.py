@@ -105,27 +105,29 @@ class BoardCheck:
         listed long after anyone reads applications). Roles with no posting date are kept. None if no role
         is left.
         """
-        candidates = self.recent(self.engineering_roles(), max_age_days, today)
-        if not candidates:
-            return None
-        return sorted(candidates, key=lambda r: (not _PREFERRED.search(r.title),
-                                                 -(r.posted.toordinal() if r.posted else 0)))[0]
+        return self._preferred(self.recent(self.engineering_roles(), max_age_days, today))
+
+    @staticmethod
+    def _preferred(roles: list[Role]) -> Optional[Role]:
+        return min(roles, default=None, key=lambda r: (not _PREFERRED.search(r.title),
+                                                       -(r.posted.toordinal() if r.posted else 0)))
 
     def engineering_roles(self) -> list[Role]:
         return [r for r in self.roles if _ENGINEERING.search(r.title)]
 
     def roles_for(self, profile: Profile) -> list[Role]:
-        """The roles in this candidate's kind of work: engineering, AI and data for a technical profile."""
+        """The roles in this candidate's kind of work: engineering, AI and data for a technical profile, without
+        the ones that only mention it ("Growth Marketing Intern (AI)")."""
         if is_technical(profile):
-            return self.engineering_roles()
+            return [r for r in self.engineering_roles() if title_fits(r.title, profile) is not False]
         return [r for r in self.roles if title_fits(r.title, profile)]
 
     def best_for(self, profile: Profile, max_age_days: int = 0, today: Optional[date] = None) -> Optional[Role]:
-        """The role to name in this candidate's email: `best_role` for a technical profile, else the newest one in
-        their own kind of work. None if there is none."""
-        if is_technical(profile):
-            return self.best_role(max_age_days, today)
+        """The role to name in this candidate's email, from `roles_for`: for a technical profile backend, AI and data
+        first (like `best_role`), then the newest; for anyone else the newest. None if there is none."""
         roles = self.recent(self.roles_for(profile), max_age_days, today)
+        if is_technical(profile):
+            return self._preferred(roles)
         return max(roles, key=lambda r: r.posted.toordinal() if r.posted else 0, default=None)
 
     @staticmethod

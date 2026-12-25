@@ -33,6 +33,11 @@ QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad wee
     ("an AI product manager", "", False),  # "AI" alone doesn't make it engineering
     ("a marketing data analyst", "", False),
     ("a business development intern", "", False),
+    ("a software sales intern", "", False),  # the industry, then the job
+    ("a cloud marketing intern", "", False),
+    ("a software sales engineer", "", True),
+    ("a software and design intern", "", True),
+    ("an intern", "a Computer Science student who tried software sales", True),
     ("a UX research intern", "", False),
     ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
     ("a founding engineer, after my marketing internship", "", True),  # background isn't the role
@@ -58,6 +63,7 @@ def test_when_nothing_says_a_github_link_decides():
     ("AI Engineer Intern", True, False, False),
     ("User Research Intern", False, False, True),
     ("Finance Intern", False, False, False),
+    ("Software Sales Intern", False, False, False),
     ("Summer Intern", None, None, None),  # doesn't say
 ])
 def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing, psychology):
@@ -91,6 +97,9 @@ def test_an_opening_is_named_only_to_its_own_kind_of_candidate():
     assert board.best_for(ENGINEER) == board.best_role() == roles[0]
     assert board.best_for(MARKETING) == roles[2] and board.best_for(PSYCHOLOGY) is None
     assert board.best_for(MARKETING, 10, date(2026, 12, 20)) is None  # too old for this limit
+    ai_marketing = Role("Growth Marketing Intern (AI)", "u4", "ashby:acme", date(2026, 12, 9))
+    older = Role("Software Engineering Intern", "u5", "ashby:acme", date(2026, 11, 1))
+    assert BoardCheck([ai_marketing, older]).best_for(ENGINEER) == older  # newer and "AI", but not their work
 
 
 def test_shared_research_gives_each_candidate_their_own_opening():

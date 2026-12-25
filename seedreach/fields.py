@@ -49,6 +49,11 @@ _PATTERNS = {name: re.compile(rf"(?<![\w.])(?:{words})(?![\w])", re.I) for name,
 _WEAK = ("ai", "data")
 TECHNICAL = ("engineering", *_WEAK)
 # "a sales engineer", "a growth engineer": whatever comes first, the job is an engineer's.
+# "software sales", "cloud marketing": the first word is the industry, the job is the word after it.
+_INDUSTRY = re.compile(
+    r"\b(?:software|cloud|platform|infrastructure|robotics|cyber ?security|information security|devops|apis?)\s+"
+    rf"(?=(?:{'|'.join(_FIELDS[f] for f in ('product', 'marketing', 'writing', 'sales', 'finance', 'people', 'legal'))})"
+    r"(?!\w))", re.I)
 _ENGINEER = re.compile(r"(?<!business )\b(engineer|developer|programmer|sde|swe)\b", re.I)
 
 # Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
@@ -80,7 +85,7 @@ def fields_in(text: str) -> list[str]:
 
 def _technical(text: str) -> Optional[bool]:
     """Whether `text` names technical work; None when it names no kind of work at all."""
-    found = fields_in(text)
+    found = fields_in(_INDUSTRY.sub(" ", text or ""))
     if not found:
         return None
     if _ENGINEER.search(text):
