@@ -273,6 +273,21 @@ def test_projects_are_optional(tmp_path: Path):
         load_profile(path)
 
 
+def test_stack_is_optional(tmp_path: Path):
+    good = json.loads((EXAMPLE_PROFILE).read_text(encoding="utf-8")) | {"email_style": "long"}
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps(good), encoding="utf-8")
+    with_stack = generate_email(_company("DevTools"), load_profile(path)).body
+    assert "My core stack is " in with_stack
+    for bare in ({k: v for k, v in good.items() if k != "stack"}, good | {"stack": ""}, good | {"stack": None}):
+        path.write_text(json.dumps(bare), encoding="utf-8")
+        profile = load_profile(path)
+        assert profile.stack == ""
+        body = generate_email(_company("DevTools"), profile).body
+        assert "stack" not in body and profile.experience in body
+        assert body.count("\n\n") == with_stack.count("\n\n")  # only the sentence goes, not the section
+
+
 def test_a_reply_brief_without_projects_is_grounded_in_experience():
     from seedreach.briefs import SYSTEM_PROMPT, write_brief
 

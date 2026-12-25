@@ -164,7 +164,7 @@ def _long(company: CompanyProfile, profile: Profile, name: str, greeting: str, r
         company.personalized_hook,
         f"{role} {pitch}" if role else pitch,
         "\n\n".join(profile.projects_for(company.core_domain, company_text(company))),
-        f"{profile.experience} My core stack is {profile.stack}.",
+        f"{profile.experience} My core stack is {profile.stack}." if profile.stack.strip() else profile.experience,
         profile.closing,
         "\n".join(_links(profile, 3)),
         f"Best,\n{signature}",
