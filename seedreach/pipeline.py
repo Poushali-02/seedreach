@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from typing import Callable, Iterator, Optional
 from urllib.parse import urlparse
@@ -14,9 +14,11 @@ from seedreach.config import Settings
 from seedreach.db import Database
 from seedreach.enrichment.email_finder import EmailFinder, EmailResult
 from seedreach.enrichment.company_facts import CompanyFactsClient
-from seedreach.enrichment.job_boards import JobBoardChecker
+from seedreach.enrichment.job_boards import JobBoardChecker, Role
+from seedreach.fields import is_technical
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
 from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
+from seedreach.intelligence.plain_opener import PlainOpener, write_plain_opener
 from seedreach.intelligence.subject import write_subject
 from seedreach.outreach.already_emailed import already_emailed
 from seedreach.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin, matching_role
@@ -63,7 +65,7 @@ class Result:
     # what we learned about the company, for the run digest (see src/digest.py)
     company: Optional[str] = None
     founder: Optional[str] = None
-    role: Optional[str] = None  # an open engineering internship read from its job board
+    role: Optional[str] = None  # an open internship in the candidate's kind of work, from its job board
     apply_url: Optional[str] = None
     role_posted: Optional[date] = None  # when that opening was first posted, if the board says
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
@@ -84,7 +86,7 @@ class Finding:
     company: CompanyProfile
     founder: Optional[str]
     email: EmailResult
-    role: Optional[str] = None  # an open engineering internship read from its job board
+    role: Optional[str] = None  # an open internship in the candidate's kind of work, from its job board
     apply_url: Optional[str] = None
     role_posted: Optional[date] = None
     size: str = ""  # e.g. "Seed, ~7 people" (Apollo)
@@ -92,6 +94,8 @@ class Finding:
     subject: Optional[str] = None  # this company's own subject line; None: the email uses profile.subject
     role_is_internship: Optional[bool] = None
     founder_linkedin: Optional[str] = None  # the founder's LinkedIn profile, from their YC page (YC leads only)
+    openings: list[Role] = field(default_factory=list)  # every recent internship on its board, any kind of work
+    plain: PlainOpener = field(default_factory=PlainOpener)  # opener for candidates who aren't technical
     site_domain: str = ""  # where the site really is, when `url` redirects to another domain
 
     def to_dict(self) -> dict[str, object]:
@@ -101,10 +105,12 @@ class Finding:
             "company": self.company.company_name, "summary": self.company.one_line_summary,
             "core_domain": self.company.core_domain, "stage": self.company.stage,
             "hook": self.company.personalized_hook, "subject_line": self.subject,
+            "plain_question": self.plain.question, "plain_subject": self.plain.subject_line,
             "founder": self.founder, "founder_linkedin": self.founder_linkedin,
             "email": self.email.email, "email_source": self.email.source, "email_confidence": self.email.confidence,
             "role": self.role, "role_is_internship": self.role_is_internship, "apply_url": self.apply_url,
             "role_posted": self.role_posted.isoformat() if self.role_posted else None, "size": self.size,
+            "openings": [role.to_dict() for role in self.openings],
             "linkedin_note": self.linkedin.note if self.linkedin else None,
             "linkedin_message": self.linkedin.message if self.linkedin else None,
         }
@@ -366,21 +372,24 @@ class Pipeline:
         # an open internship matters most when there's no good address to write to, so read the job
         # board before the email checks: skipped companies keep their apply link too
         role = apply_url = role_posted = role_is_internship = None
+        openings: list[Role] = []
         if page.job_boards and self.settings.check_job_boards:
             with trace.timed("jobs"):
                 boards = self.boards.check(page.job_boards)
             max_age = self.settings.max_role_age_days
-            best = boards.best_role(max_age)
+            best = boards.best_for(self.profile, max_age)
+            openings = boards.recent(boards.roles, max_age)
             if best:
                 role, apply_url, role_posted, role_is_internship = best.title, best.url or None, best.posted, best.internship
-            engineering = boards.engineering_roles()
-            stale = len(engineering) - len(boards.recent(engineering, max_age))
+            theirs = boards.roles_for(self.profile)
+            stale = len(theirs) - len(boards.recent(theirs, max_age))
             if stale:
                 self._record("INFO", domain, f"{stale} internship(s) posted over {max_age} days ago not named")
             if boards.problems:
                 self._record("INFO", domain, f"job boards not read: {', '.join(boards.problems)}")
         draft_role = matching_role(role, self.profile, internship_only=role_is_internship)
-        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role)
+        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role,
+                                      role_is_internship=role_is_internship)
                     if self.settings.linkedin_note_max > 0 else None)
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
                      role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
@@ -423,15 +432,27 @@ class Pipeline:
         # last, and only for a company worth writing to: a separate small prompt, so it can't sway any skip
         with trace.timed("subject"):
             subject = write_subject(self.extractor, company)
+        self._count_usage(trace)
+        plain = PlainOpener()
+        if self.settings.plain_openers or not is_technical(self.profile):
+            with trace.timed("plain opener"):
+                plain = write_plain_opener(self.extractor, company)
+            self._count_usage(trace)
+            if linkedin and plain.question:  # written above with the neutral line
+                linkedin = generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role,
+                                             plain.question, role_is_internship)
+        return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
+                       role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
+                       subject=subject, role_is_internship=role_is_internship, founder_linkedin=founder_linkedin,
+                       openings=openings, plain=plain, site_domain=page.domain)
+
+    def _count_usage(self, trace: Trace) -> None:
+        """Add the extractor's latest call to the trace."""
         usage = self.extractor.usage
         trace.llm_calls = (trace.llm_calls or 0) + usage.calls
         trace.retried = trace.retried or usage.calls > 1
         trace.input_tokens = (trace.input_tokens or 0) + usage.input_tokens
         trace.output_tokens = (trace.output_tokens or 0) + usage.output_tokens
-        return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
-                       role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
-                       subject=subject, role_is_internship=role_is_internship, founder_linkedin=founder_linkedin,
-                       site_domain=page.domain)
 
     def draft(self, found: Finding, trace: Optional[Trace] = None) -> Result:
         """Write the email for a Finding and save it as a Gmail draft (only prints it on a dry run)."""
@@ -458,7 +479,9 @@ class Pipeline:
             return replace(self._skip(domain, found.url, found.source, why, company_name=found.company.company_name,
                                       founder_name=found.founder), **about)
         draft_role = matching_role(found.role, self.profile, internship_only=found.role_is_internship)
-        draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject)
+        draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject,
+                               question=found.plain.question, plain_subject=found.plain.subject_line,
+                               role_is_internship=found.role_is_internship)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
                           draft, email.email, **about)

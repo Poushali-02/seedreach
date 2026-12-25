@@ -76,7 +76,7 @@ Edit `profile.json`. It is git-ignored, so your details stay on your machine.
 |---|---|---|
 | `name` | yes | Your full name. The first word is used in the intro. |
 | `intro` | yes | Completes "I'm Alex, ..." e.g. `a Computer Science student (graduating 2028) based in Lisbon`. |
-| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.` or `a backend engineer.` Also the short email's ask when `ask` is unset. |
+| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.`, `a backend engineer.` or `a marketing intern.` Also the short email's ask when `ask` is unset, and what decides whether your emails ask an engineering question or an everyday one (see *Any kind of role* under How it works). |
 | `looking_for` | no | The kinds of role you want, one or more of `internship`, `full-time`, `part-time` and `junior` (an entry-level full-time role): `["internship", "part-time"]`, or one as a plain string. Intern openings on a company's job board are named in a draft only when it includes `internship`; new-grad and junior openings always are. Without `internship`, the old *Internship inquiry* subject is replaced. Left out, it is guessed from `role_pitch`: only the role you name counts (the words before a comma or "after", "with", "once" and the like; bracketed asides are ignored), so `a backend engineer, after my internship at Acme` is full-time. |
 | `experience` | yes | One or two sentences about your most relevant experience. (long emails) |
 | `stack` | no | Your core technologies, as a phrase. Left out, a long email has no stack sentence. (long emails) |
@@ -361,14 +361,21 @@ notes across monorepo packages. Would love to connect.
   `founders@` always counts as the founders' own. `GENERIC_INBOX=always` restores the old behaviour, and
   `GENERIC_INBOX=never` never drafts to one.
 - **Open internships**: if the company's site links to a public Greenhouse, Lever or Ashby job board (on any
-  page read, or on its careers page), seedreach reads the board and, when an engineering, AI or data
-  internship is open, names it in the draft ("I saw your Backend Engineering Intern opening."). Other
-  internships, such as finance or sales, aren't mentioned. Set `CHECK_JOB_BOARDS=0` to turn this off.
+  page read, or on its careers page), seedreach reads the board and, when an internship in your kind of work
+  is open, names it in the draft ("I saw your Backend Engineering Intern opening."). For a technical profile that
+  is engineering, AI and data; for a marketing one, marketing. Openings in other fields aren't mentioned. Set `CHECK_JOB_BOARDS=0` to turn this off.
   Boards only list open postings, but an opening can stay up for months or years after anyone reads
   applications, so internships first posted more than 60 days ago (`MAX_ROLE_AGE_DAYS`, 0 for no limit)
-  aren't named. Among the rest the newest wins, and the digest shows when it was posted. A role whose
+  aren't named. Among the rest the newest wins (new-grad openings before internships if you aren't asking for one), and the
+  digest shows when it was posted. A role whose
   board gives no date is kept. "Open" means the company hasn't taken the posting down, not that it's
   still reading applications.
+- **Any kind of role**: `role_pitch` decides what your emails talk about (then `intro`, `experience` and `stack`,
+  when it only says "an intern"). An engineering, AI or data candidate opens with a technical question about the
+  product. Anyone else (marketing, design, psychology, finance, operations, writing...) opens with an everyday
+  question about the people who use it, from one small extra LLM call, and gets a subject to match; if that call
+  fails, the email opens with a neutral line, never a technical one. The startups are the same for everyone:
+  small software companies.
 - **Email copy**: short by default (about 100–130 words): the opener, who you are, the first sentence of your
   project for the company's domain, one ask, two links and your resume link (always included when `resume`
   is set). `"email_style": "long"` adds your role pitch, every
@@ -470,6 +477,9 @@ Known gaps, each the subject of a follow-up:
   avoid false skips. A bootstrapped company that says it has thousands of customers and has been profitable
   for years (Close) is read as large; telling the model to ignore those clues made it miss most real large
   companies instead, so it was left as is.
+- **Other fields of work**: the leads come from startup lists (YC, Hacker News, Product Hunt), and Hacker News is
+  searched for backend, Python and AI posts, so organisations such as clinics, NGOs, schools or publishers aren't
+  found. Job boards are only read for internships and new-grad roles.
 - **Domains**: reading more pages made the domain slightly less accurate and less stable; consumer and
   health companies are sometimes filed as B2B SaaS or AI Agents.
 - **Funding news from India**: Inc42, Entrackr and Startup Chronicle articles rarely link the company's own

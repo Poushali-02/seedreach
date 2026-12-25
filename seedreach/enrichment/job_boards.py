@@ -25,10 +25,13 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
-from typing import Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional
 from urllib.parse import parse_qs, urlparse
 
 import httpx
+
+from seedreach.fields import is_technical, title_fits, wants_internship
+from seedreach.profile import Profile
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +84,10 @@ class Role:
     posted: Optional[date] = None  # when the opening was first posted; None if the board doesn't say
     internship: bool = True  # False for full-time new-grad roles matched by _INTERN without intern/co-op flags
 
+    def to_dict(self) -> dict[str, object]:
+        return {"title": self.title, "url": self.url or None, "internship": self.internship,
+                "posted": self.posted.isoformat() if self.posted else None}
+
 
 def _today() -> date:
     return datetime.now(timezone.utc).date()
@@ -98,14 +105,35 @@ class BoardCheck:
         listed long after anyone reads applications). Roles with no posting date are kept. None if no role
         is left.
         """
-        candidates = self.recent(self.engineering_roles(), max_age_days, today)
-        if not candidates:
-            return None
-        return sorted(candidates, key=lambda r: (not _PREFERRED.search(r.title),
-                                                 -(r.posted.toordinal() if r.posted else 0)))[0]
+        return self._preferred(self.recent(self.engineering_roles(), max_age_days, today))
+
+    @staticmethod
+    def _preferred(roles: list[Role]) -> Optional[Role]:
+        return min(roles, default=None, key=lambda r: (not _PREFERRED.search(r.title),
+                                                       -(r.posted.toordinal() if r.posted else 0)))
 
     def engineering_roles(self) -> list[Role]:
         return [r for r in self.roles if _ENGINEERING.search(r.title)]
+
+    def roles_for(self, profile: Profile) -> list[Role]:
+        """The roles in this candidate's kind of work: engineering, AI and data for a technical profile, without
+        the ones that only mention it ("Growth Marketing Intern (AI)")."""
+        if is_technical(profile):
+            return [r for r in self.engineering_roles() if title_fits(r.title, profile) is not False]
+        return [r for r in self.roles if title_fits(r.title, profile)]
+
+    def best_for(self, profile: Profile, max_age_days: int = 0, today: Optional[date] = None) -> Optional[Role]:
+        """The role to name in this candidate's email, from `roles_for`: for a technical profile backend, AI and data
+        first (like `best_role`), then the newest; for anyone else the newest. None if there is none.
+
+        An internship comes last for someone who isn't asking for one, so it never hides a new-grad opening. It is
+        still returned when it's all there is, for the digest; `matching_role` keeps it out of the email."""
+        roles = self.recent(self.roles_for(profile), max_age_days, today)
+        if not wants_internship(profile):
+            roles = [r for r in roles if not r.internship] or roles
+        if is_technical(profile):
+            return self._preferred(roles)
+        return max(roles, key=lambda r: r.posted.toordinal() if r.posted else 0, default=None)
 
     @staticmethod
     def recent(roles: list[Role], max_age_days: int = 0, today: Optional[date] = None) -> list[Role]:
@@ -114,6 +142,26 @@ class BoardCheck:
             return list(roles)
         today = today or _today()
         return [r for r in roles if r.posted is None or (today - r.posted).days <= max_age_days]
+
+
+def opening_for(found: Mapping[str, Any], profile: Profile) -> Optional[Role]:
+    """The opening to name in this candidate's email, from a Finding's `to_dict()`: research is done once and shared,
+    but a marketing and a backend candidate should each hear about their own kind of opening. Data with no
+    `openings` (saved before they were kept) may still have the engineering `role`. Pass the result to `matching_role` before naming it."""
+    def day(value: object) -> Optional[date]:
+        return _posted(value) if isinstance(value, str) else None
+
+    openings = found.get("openings")
+    if not openings:
+        title = found.get("role")
+        if not title or title_fits(title, profile) is False:
+            return None
+        intern = found.get("role_is_internship")
+        return Role(title, found.get("apply_url") or "", "", day(found.get("role_posted")),
+                    _has_intern_only(title) if intern is None else bool(intern))
+    roles = [Role(o["title"], o.get("url") or "", "", day(o.get("posted")), bool(o.get("internship", True)))
+             for o in openings if o.get("title")]
+    return BoardCheck(roles).best_for(profile)
 
 
 def board_urls_in(html: str) -> list[str]:

@@ -134,6 +134,10 @@ class Settings(BaseSettings):
     # names no founder; when it does, the company goes under "Needs a contact" so you can reach the founder
     # directly. "always": the old behaviour. "never": never. founders@ always counts as the founders' own.
     generic_inbox: Literal["always", "no_founder", "never"] = "no_founder"
+    # Also write an everyday opening question and subject for each company, for candidates who aren't engineers
+    # (one small extra LLM call). Always done when your own profile isn't technical; turn it on only when the
+    # research is shared by people with different profiles.
+    plain_openers: bool = False
     # Read the company's public Greenhouse/Lever/Ashby board for open internships and name one in the draft
     check_job_boards: bool = True
     # Skip companies the model says clearly don't sell software (hardware makers, services such as clinics
