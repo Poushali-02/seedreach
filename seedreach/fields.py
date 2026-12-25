@@ -55,6 +55,13 @@ _INDUSTRY = re.compile(
     rf"(?=(?:{'|'.join(_FIELDS[f] for f in ('product', 'marketing', 'writing', 'sales', 'finance', 'people', 'legal'))})"
     r"(?!\w))", re.I)
 _ENGINEER = re.compile(r"(?<!business )\b(engineer|developer|programmer|sde|swe)\b", re.I)
+# "a growth engineering intern", "Summer Intern, Design Engineering": the words before it say which engineering.
+_JOB_WORD = r"(?:intern(?:ship)?s?|co-?op|trainee|apprentice(?:ship)?|associate|new[ -]grad(?:uate)?|graduate)\b"
+_ENGINEERING_JOB = re.compile(rf"(?<!business )\b(?:engineering|data science)\b(?=\s+{_JOB_WORD}|\s*$)", re.I)
+# "Research Scientist Intern, Machine Learning" is technical research; market, user or social research isn't.
+_RESEARCH_JOB = re.compile(rf"\bresearch(?:er)?\s+(?:scientist|assistant|fellow|{_JOB_WORD})", re.I)
+_PEOPLE_RESEARCH = re.compile(r"\b(?:market|user|customer|consumer|social|policy|\w*psycholog\w+|sociolog\w+|"
+                              r"anthropolog\w+|behaviou?ral)\b", re.I)
 
 # Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
 # at Acme" or "a data engineer with internship experience". Only the words before this name the role sought.
@@ -83,14 +90,23 @@ def fields_in(text: str) -> list[str]:
     return [name for _, name in sorted(found)]
 
 
+def _job_part(text: str) -> str:
+    """The first part of a title or pitch that names a kind of work: "Marketing Intern, Engineering" -> "Marketing
+    Intern", and "Summer Intern, Growth Engineering" -> "Growth Engineering"."""
+    parts = _PITCH_BACKGROUND.split(_BRACKETED.sub(" ", text))
+    return next((part for part in parts if part and fields_in(part)), text)
+
+
 def _technical(text: str) -> Optional[bool]:
     """Whether `text` names technical work; None when it names no kind of work at all."""
     found = fields_in(_INDUSTRY.sub(" ", text or ""))
     if not found:
         return None
-    if _ENGINEER.search(text):
+    if _ENGINEER.search(text) or _ENGINEERING_JOB.search(_job_part(text)):
         return True
     strong = [name for name in found if name not in _WEAK]
+    if set(strong) <= {"research", "engineering"} and _RESEARCH_JOB.search(text) and not _PEOPLE_RESEARCH.search(text):
+        return found != ["research"]  # "Research Intern, AI" is technical, plain "Research Intern" isn't
     return strong[0] == "engineering" if strong else True
 
 

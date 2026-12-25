@@ -37,6 +37,13 @@ QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad wee
     ("a cloud marketing intern", "", False),
     ("a software sales engineer", "", True),
     ("a software and design intern", "", True),
+    ("a growth engineering intern", "", True),  # which engineering, then the job
+    ("a health tech software engineering intern", "", True),
+    ("a machine learning research intern", "", True),
+    ("an AI research intern", "", True),
+    ("a research intern", "", False),
+    ("an AI policy research intern", "", False),
+    ("an intern", "a design student who did an engineering internship", False),  # background isn't who they are
     ("an intern", "a Computer Science student who tried software sales", True),
     ("a UX research intern", "", False),
     ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
@@ -68,6 +75,24 @@ def test_when_nothing_says_a_github_link_decides():
 ])
 def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing, psychology):
     assert [title_fits(title, p) for p in (ENGINEER, MARKETING, PSYCHOLOGY)] == [engineer, marketing, psychology]
+
+
+@pytest.mark.parametrize("title", [
+    "Growth Engineering Intern", "Design Engineering Intern", "Cloud Compliance Engineering Intern",
+    "Summer Intern, Growth Engineering", "Financial Software Engineering Intern", "Health Data Engineering Intern",
+    "Clinical Data Science Intern", "Research Scientist Intern, Machine Learning", "Research Intern, AI", "AI Research Intern",
+])
+def test_an_engineer_keeps_technical_openings_that_name_another_field(title):
+    role = Role(title, "u1", "ashby:acme", date(2026, 12, 1))
+    board = BoardCheck([role])
+    assert board.best_for(ENGINEER) == board.best_role() == role
+    assert board.best_for(MARKETING) is None and matching_role(title, MARKETING) is None
+
+
+@pytest.mark.parametrize("title", ["Marketing Intern, Engineering", "Market Research Intern, AI", "User Research Intern (AI)",
+                                   "AI Policy Research Intern", "HR Intern, Data Platform"])
+def test_an_engineer_is_not_offered_other_jobs_that_mention_engineering(title):
+    assert BoardCheck([Role(title, "u1", "ashby:acme")]).best_for(ENGINEER) is None
 
 
 def test_a_technical_email_is_unchanged():
