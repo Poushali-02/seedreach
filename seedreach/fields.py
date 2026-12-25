@@ -1,0 +1,142 @@
+"""What kind of work someone is after, so their email asks about, and names, the right things.
+
+The research is the same for everyone, but an email isn't: a question about webhook retries suits a backend
+intern, not a marketing or psychology student. These functions read the candidate's own words (no model) and
+answer three things: is this a technical candidate (`is_technical`), does a job title suit them (`title_fits`),
+and how well does a company suit them (`fit`, for ordering leads).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Iterable, Mapping, Optional
+
+from seedreach.profile import Profile
+
+# Kinds of work, by the words people use for them. Whole words only. "ai" and "data" are weak: an "AI product
+# manager" or a "marketing data analyst" isn't an engineer, so they count as technical only on their own.
+_FIELDS: dict[str, str] = {
+    "engineering": r"software|engineers?|engineering|developers?|programm(?:er|ers|ing)|coding|coder|sde|swe|"
+                   r"back[- ]?end|front[- ]?end|full[- ]?stack|web dev(?:elopment)?|app development|devops|sre|"
+                   r"infrastructure|platform|cyber ?security|information security|embedded|firmware|robotics|"
+                   r"computer (?:science|applications?)|information technology|b\.?tech|m\.?tech|bca|mca|cse|"
+                   r"machine learning|deep learning|llms?|qa|android|ios|flutter|python|java(?:script)?|"
+                   r"typescript|apis?|cloud|forward[ -]deployed",
+    "ai": r"ai|ml|agentic",
+    "data": r"data(?! entry)|analytics|statistics",
+    "design": r"design(?:er|ers|ing|s)?|ux|ui|graphics?|illustrat\w+|animat(?:ion|or)|video edit\w+|figma|"
+              r"photograph\w+|film(?:making)?",
+    "product": r"product (?:manage\w+|owner|analyst|intern(?:ship)?|associate|strategy)",
+    "marketing": r"marketing|growth|social media|seo|brand(?:ing)?|community|content|communications?|"
+                 r"public relations|advertis\w+|influencer|campaigns?",
+    "writing": r"writ(?:er|ing)|copywrit\w+|editor(?:ial)?|journalis[mt]|blogg\w+|literature|translat\w+",
+    "sales": r"sales|business development|bizdev|partnerships?|account (?:executive|manager)|bdr|sdr|gtm|"
+             r"go[- ]to[- ]market",
+    "operations": r"operations|ops|logistics|supply chain|project (?:manage\w+|coordinat\w+)|data entry|"
+                  r"event (?:manage\w+|coordinat\w+|planning)|founder'?s'? office|chief of staff|"
+                  r"administrat\w+|management|business administration|bba|mba",
+    "finance": r"financ(?:e|ial)|account(?:ing|ant|ancy|s)|(?<!e-)(?<!e )commerce|b\.?com|economics|"
+               r"investment|audit\w*|bookkeeping|taxation",
+    "people": r"human resources|hr|recruit\w+|talent|people (?:team|operations|ops)",
+    "research": r"research\w*|psycholog\w+|sociolog\w+|anthropolog\w+|behaviou?ral|policy|social work",
+    "support": r"customer (?:support|success|service|experience)|support (?:specialist|associate|agent|intern)",
+    "legal": r"legal|law|lawyer|paralegal|compliance",
+    "health": r"health\w*|clinical|counsel\w+|nurs(?:e|ing)|medic\w+|biolog\w+|pharma\w*|nutrition\w*|"
+              r"well-?being|therap\w+",
+    "education": r"teach\w+|tutor\w*|educat\w+|curriculum",
+}
+_PATTERNS = {name: re.compile(rf"(?<![\w.])(?:{words})(?![\w])", re.I) for name, words in _FIELDS.items()}
+_WEAK = ("ai", "data")
+TECHNICAL = ("engineering", *_WEAK)
+# "a sales engineer", "a growth engineer": whatever comes first, the job is an engineer's.
+_ENGINEER = re.compile(r"(?<!business )\b(engineer|developer|programmer|sde|swe)\b", re.I)
+
+# Where `role_pitch` stops naming the role and starts on background: "a backend engineer, after my internship
+# at Acme" or "a data engineer with internship experience". Only the words before this name the role sought.
+# The words must stand alone, so "work-from-home" or "full-time" never cut the pitch.
+_PITCH_BACKGROUND = re.compile(
+    r"[,;:]|\s[-–—]\s|(?<![\w-])(after|with|who|having|following|from|since|during|where|while|once|until|"
+    r"when|previously|formerly|including|plus|and\s+(?:previously|formerly|recently))(?![\w-])",
+    re.I,
+)
+_BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+
+
+def role_sought(role_pitch: str) -> str:
+    """The head of `role_pitch`, which completes "I'd love to join Acme as ...": "a backend engineer, after my
+    internship at Shiplog" -> "a backend engineer". Bracketed asides are dropped first, so "a (remote) backend
+    intern" keeps its role and "an engineer (internship at Acme)" doesn't gain one."""
+    text = _BRACKETED.sub(" ", role_pitch)
+    match = _PITCH_BACKGROUND.search(text)
+    return text[: match.start()] if match else text
+
+
+def fields_in(text: str) -> list[str]:
+    """The kinds of work named in `text`, in the order they appear: "a marketing and design intern" ->
+    ["marketing", "design"]. Empty when it names none ("an intern")."""
+    found = [(m.start(), name) for name, pattern in _PATTERNS.items() if (m := pattern.search(text or ""))]
+    return [name for _, name in sorted(found)]
+
+
+def _technical(text: str) -> Optional[bool]:
+    """Whether `text` names technical work; None when it names no kind of work at all."""
+    found = fields_in(text)
+    if not found:
+        return None
+    if _ENGINEER.search(text):
+        return True
+    strong = [name for name in found if name not in _WEAK]
+    return strong[0] == "engineering" if strong else True
+
+
+def _own_words(profile: Profile) -> str:
+    """The first of the profile's texts that names a kind of work: the role asked for decides, then who they are,
+    then what they've done. "" when none does."""
+    texts = (role_sought(profile.role_pitch or ""), profile.intro, profile.experience, profile.stack)
+    return next((text for text in texts if fields_in(text or "")), "")
+
+
+def is_technical(profile: Profile) -> bool:
+    """True for engineering, AI and data candidates. The role asked for wins: a Computer Science student asking to
+    be "a marketing intern" is not technical here. When nothing says, a GitHub link does."""
+    answer = _technical(_own_words(profile))
+    return bool(profile.github) if answer is None else answer
+
+
+def title_fits(title: str, profile: Profile) -> Optional[bool]:
+    """Whether a job title is this candidate's kind of work; None when the title doesn't say ("Summer Intern")."""
+    technical = _technical(title)
+    if technical is None:
+        return None
+    if technical != is_technical(profile):
+        return False
+    return technical or bool(set(fields_in(title)) & set(fields_in(_own_words(profile))) - set(TECHNICAL))
+
+
+# Words too common in profiles and company summaries to mean a shared interest.
+_COMMON = frozenset("""about after around based being build building built business college company companies create
+created currently customer customers developer developers during engineer engineering every experience first founder
+founders graduating helped helping helps india intern interned internship large learn learning looking manage
+management managed other people platform platforms product products project projects recently remote science
+service services small software startup startups student students studying support their there these third through
+tools university using various where which while with worked working world would years""".split())
+
+
+def _interests(text: str) -> set[str]:
+    words = (word.rstrip("s") for word in re.findall(r"[a-z]{5,}", (text or "").lower()) if word not in _COMMON)
+    return {word for word in words if len(word) >= 5 and word not in _COMMON}
+
+
+def fit(company: Mapping[str, Any], profile: Profile, openings: Iterable[str] = ()) -> int:
+    """How well a company suits this candidate, for putting the best leads first: higher is better, 0 is neutral.
+
+    `company` is a Finding's `to_dict()` (`summary`, `hook`, `core_domain`); `openings` are its open titles.
+    3 for an opening in their field, 2 for one of their own `keywords` topics, 1 for a project in the company's
+    domain, and up to 2 for interests both mention ("mental health" and a therapy app).
+    """
+    text = f"{company.get('company') or ''}. {company.get('summary') or ''} {company.get('hook') or ''}"
+    score = 3 if any(title_fits(title, profile) for title in openings) else 0
+    score += 2 if profile.topic_for(text) else 0
+    score += 1 if company.get("core_domain") in profile.projects and company.get("core_domain") != "Other" else 0
+    mine = _interests(f"{role_sought(profile.role_pitch or '')} {profile.intro} {profile.experience}")
+    return score + min(2, len(mine & _interests(str(company.get("summary") or ""))))

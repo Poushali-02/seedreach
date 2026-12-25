@@ -44,8 +44,9 @@ python main.py run --limit 5
       page doesn't actually name is dropped; for a YC lead whose site names none, the founders on its YC
       page are used (`yc_founders`, CEO first).
    5. If the site links to a Greenhouse, Lever or Ashby job board, reads it for open internships and
-      picks an engineering, AI or data one posted in the last `MAX_ROLE_AGE_DAYS` (60) days
-      (`seedreach/enrichment/job_boards.py`). This happens before the email checks, so a company skipped for
+      picks one in the candidate's kind of work (`seedreach/fields.py`; engineering, AI and data for a technical
+      profile) posted in the last `MAX_ROLE_AGE_DAYS` (60) days (`seedreach/enrichment/job_boards.py`). All recent
+      ones are kept on `Finding.openings`, so shared research can name a different one per person (`opening_for`). This happens before the email checks, so a company skipped for
       lack of an address still keeps its apply link. A board that can't be read is logged with a reason.
    6. Finds an email, best first: Apollo-verified (if configured), the founder's own address on the
       site, the founder's name in the site's address format, anyone's address on the site, a generic
@@ -57,6 +58,9 @@ python main.py run --limit 5
       the name, summary and hook, never the site (`seedreach/intelligence/subject.py`). Kept apart from
       step 4 on purpose: inside it, the subject changed the stage judgement. A subject with job-ad wording,
       over 70 characters or missing is dropped and `profile.subject` is used.
+      For a candidate who isn't technical (`is_technical`), or always with `PLAIN_OPENERS=1`, a second small
+      prompt writes an everyday question and subject (`seedreach/intelligence/plain_opener.py`), from the same
+      stored facts, so it can also be written later. The code, not the model, picks what each one asks about.
    7. Writes a plain-text draft from your `profile.json`, choosing the project paragraph that matches
       the company's domain and naming the open internship, if any and if `role_pitch` asks for one
       (`seedreach/outreach/generator.py`).

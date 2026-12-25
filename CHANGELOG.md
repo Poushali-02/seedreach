@@ -15,6 +15,17 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
+- **Emails for any kind of role, not only engineering.** What you ask for in `role_pitch` (else `intro`,
+  `experience`, `stack`) decides: an engineering, AI or data profile gets the same emails as before; anyone else
+  opens with an everyday question about the people who use the product, with a subject to match, instead of a
+  technical one. The question is a separate small prompt that never sees the website, run only when your profile
+  isn't technical or `PLAIN_OPENERS=1` (off by default); without one the email opens with a neutral line.
+  An opening is named only when it's your kind of work, so a marketing candidate's email never mentions a backend
+  opening. New: `seedreach.fields` (`is_technical()`, `title_fits()`, `fit()`, `fields_in()`, `role_sought()`),
+  `write_plain_opener()`, `opening_line()`, `opening_for()`, `BoardCheck.best_for()` and `roles_for()`,
+  `Role.to_dict()`, `Finding.openings` and `Finding.plain` (`openings`, `plain_question` and `plain_subject` in
+  `to_dict()`), and `question=` / `plain_subject=` on `generate_email()` and `question=` on `generate_linkedin()`.
+  `matching_role()` also drops an opening in another field.
 - **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
   profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
   taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with

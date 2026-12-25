@@ -1,0 +1,164 @@
+"""Emails for any kind of role: which question, which opening and which companies suit a candidate."""
+
+import dataclasses
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from seedreach.enrichment.job_boards import BoardCheck, Role, opening_for
+from seedreach.fields import fields_in, fit, is_technical, title_fits
+from seedreach.intelligence.extractor import CompanyProfile, ExtractionError
+from seedreach.intelligence.plain_opener import ANGLES, SYSTEM_PROMPT, PlainOpener, _Answer, angle_for, write_plain_opener
+from seedreach.outreach.generator import generate_email, generate_linkedin, matching_role, opening_line
+from seedreach.profile import load_profile
+
+ENGINEER = load_profile(Path(__file__).resolve().parent.parent / "profile.example.json")
+STUDENT = dataclasses.replace(ENGINEER, intro="a third-year student", role_pitch="an intern", stack="", github="",
+                              experience="I organised two college events.", projects={}, keywords={})
+MARKETING = dataclasses.replace(STUDENT, role_pitch="a marketing intern")
+PSYCHOLOGY = dataclasses.replace(STUDENT, intro="a psychology student who volunteers on a mental health helpline")
+ACME = CompanyProfile(company_name="Acme", one_line_summary="A mental health app for shift workers.",
+                      core_domain="Other", founder_first_name="Ada",
+                      personalized_hook="I was curious how Acme keeps its sync idempotent across devices.")
+QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad week."
+
+
+@pytest.mark.parametrize("pitch, intro, technical", [
+    ("a remote Backend or Platform Engineering intern.", "", True),
+    ("a product engineer", "", True),
+    ("a growth engineer", "", True),  # the job is an engineer's, whatever comes first
+    ("an AI intern", "", True),
+    ("a data analyst intern", "", True),
+    ("an AI product manager", "", False),  # "AI" alone doesn't make it engineering
+    ("a marketing data analyst", "", False),
+    ("a business development intern", "", False),
+    ("a UX research intern", "", False),
+    ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
+    ("a founding engineer, after my marketing internship", "", True),  # background isn't the role
+    ("an intern", "a Computer Engineering student", True),  # says nothing: who they are decides
+    ("an intern", "a psychology student", False),
+    ("an intern", "a design student who learned Python", False),  # what comes first
+])
+def test_the_role_asked_for_decides_whether_a_candidate_is_technical(pitch, intro, technical):
+    profile = dataclasses.replace(STUDENT, role_pitch=pitch, intro=intro or STUDENT.intro)
+    assert is_technical(profile) is technical
+
+
+def test_when_nothing_says_a_github_link_decides():
+    blank = dataclasses.replace(STUDENT, experience="I like people.")
+    assert fields_in(blank.role_pitch) == [] and not is_technical(blank)
+    assert is_technical(dataclasses.replace(blank, github="https://github.com/example"))
+
+
+@pytest.mark.parametrize("title, engineer, marketing, psychology", [
+    ("Backend Engineering Intern", True, False, False),
+    ("Marketing Intern", False, True, False),
+    ("Growth Marketing Intern (AI)", False, True, False),
+    ("AI Engineer Intern", True, False, False),
+    ("User Research Intern", False, False, True),
+    ("Finance Intern", False, False, False),
+    ("Summer Intern", None, None, None),  # doesn't say
+])
+def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing, psychology):
+    assert [title_fits(title, p) for p in (ENGINEER, MARKETING, PSYCHOLOGY)] == [engineer, marketing, psychology]
+
+
+def test_a_technical_email_is_unchanged():
+    email = generate_email(ACME, ENGINEER, subject="Sync across devices", question=QUESTION, plain_subject="Trust")
+    assert ACME.personalized_hook in email.body and QUESTION not in email.body
+    assert email.subject == "Sync across devices"
+
+
+def test_anyone_else_gets_the_everyday_question_and_never_the_technical_one():
+    email = generate_email(ACME, PSYCHOLOGY, subject="Idempotent sync", question=QUESTION, plain_subject="Trusting Acme")
+    assert QUESTION in email.body and "idempotent" not in email.body and email.subject == "Trusting Acme"
+    note = generate_linkedin(ACME, PSYCHOLOGY, 300, question=QUESTION)
+    assert QUESTION in note.message and "idempotent" not in note.note + note.message
+    without = generate_email(ACME, MARKETING, subject="Idempotent sync")  # researched before the question existed
+    assert "idempotent" not in (without.body + without.subject).lower()
+    assert opening_line(ACME, MARKETING) == "I was reading about Acme and was curious who relies on it most."
+
+
+def test_an_opening_is_named_only_to_its_own_kind_of_candidate():
+    assert matching_role("Backend Intern", ENGINEER) == "Backend Intern"
+    assert matching_role("Backend Intern", MARKETING) is None
+    assert matching_role("Summer Intern", MARKETING) == "Summer Intern"
+    roles = [Role("Backend Intern", "u1", "ashby:acme", date(2026, 12, 1)),
+             Role("Marketing Intern", "u2", "ashby:acme", date(2026, 11, 1)),
+             Role("Social Media Intern", "u3", "ashby:acme", date(2026, 12, 2))]
+    board = BoardCheck(roles)
+    assert board.best_for(ENGINEER) == board.best_role() == roles[0]
+    assert board.best_for(MARKETING) == roles[2] and board.best_for(PSYCHOLOGY) is None
+    assert board.best_for(MARKETING, 10, date(2026, 12, 20)) is None  # too old for this limit
+
+
+def test_shared_research_gives_each_candidate_their_own_opening():
+    found = {"role": "Backend Intern", "apply_url": "u1", "role_is_internship": True, "openings": [
+        Role("Backend Intern", "u1", "b", date(2026, 12, 1)).to_dict(), Role("Marketing Intern", "u2", "b").to_dict()]}
+    assert opening_for(found, ENGINEER).url == "u1" and opening_for(found, MARKETING).url == "u2"
+    assert opening_for(found, ENGINEER).posted == date(2026, 12, 1)
+    assert opening_for(found, PSYCHOLOGY) is None
+    before = {k: v for k, v in found.items() if k != "openings"}  # saved before every opening was kept
+    assert opening_for(before, ENGINEER).title == "Backend Intern" and opening_for(before, MARKETING) is None
+    assert opening_for({"openings": []}, ENGINEER) is None and opening_for({}, ENGINEER) is None
+
+
+def test_fit_puts_shared_interests_and_openings_first():
+    health = {"company": "Acme", "summary": ACME.one_line_summary, "core_domain": "Other"}
+    tool = {"company": "Shiplog", "summary": "Release notes for software teams.", "core_domain": "DevTools"}
+    assert fit(health, PSYCHOLOGY) > fit(tool, PSYCHOLOGY) == 0
+    assert fit(tool, ENGINEER) > 0  # a project in the company's domain
+    assert fit(tool, MARKETING, ["Marketing Intern"]) == 3 and fit(tool, MARKETING, ["Backend Intern"]) == 0
+
+
+class _Says:
+    def __init__(self, answer):
+        self.answer, self.seen = answer, {}
+
+    def ask(self, user, system, schema, tool):
+        self.seen = {"user": user, "system": system, "schema": schema}
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return schema(**self.answer)
+
+
+def test_the_plain_opener_is_a_separate_prompt_and_never_fails_research():
+    assert not {"question", "plain_question"} & set(CompanyProfile.model_fields)  # not in the extraction schema
+    model = _Says({"question": QUESTION, "subject_line": "trusting Acme on a bad week"})
+    assert write_plain_opener(model, ACME) == PlainOpener(question=QUESTION, subject_line="Trusting Acme on a bad week")
+    assert model.seen["system"] == SYSTEM_PROMPT and "<website>" not in model.seen["user"]
+    assert angle_for("Acme")[0] in model.seen["user"]
+    assert write_plain_opener(_Says(ExtractionError("busy")), ACME) == PlainOpener()
+    assert write_plain_opener(_Says({"question": QUESTION, "subject_line": "Acme"}), ACME).subject_line is None
+
+
+@pytest.mark.parametrize("bad", ["", None, "Two\nlines", "I love how Acme works.", "x" * 300])
+def test_a_question_that_breaks_a_rule_is_refused_so_the_model_is_asked_again(bad):
+    with pytest.raises(ValueError):
+        _Answer(question=bad)
+
+
+def test_companies_are_asked_about_different_things():
+    picked = {angle_for(f"Company {n}") for n in range(60)}
+    assert picked == set(ANGLES) and angle_for("Acme") == angle_for(" acme ")
+
+
+@pytest.mark.parametrize("profile, always, asked", [(ENGINEER, False, False), (ENGINEER, True, True), (MARKETING, False, True)])
+def test_research_writes_the_everyday_question_only_when_it_is_needed(tmp_path, profile, always, asked):
+    from seedreach.config import Settings
+    from tests.test_core import _traced_pipeline
+
+    pipe = _traced_pipeline(tmp_path, "Ada Lovelace founded Shiplog.")
+    pipe.profile, pipe.settings = profile, Settings(_env_file=None, plain_openers=always)
+    subjects = pipe.extractor.ask
+
+    def ask(user, system, schema, tool):
+        if schema is _Answer:
+            return _Answer(question="I wondered who turned out to need Shiplog most.", subject_line="Who needs Shiplog")
+        return subjects(user, system, schema, tool)
+
+    pipe.extractor.ask = ask
+    data = pipe.find("https://useshiplog.com", "hn").to_dict()
+    assert data["plain_question"] == ("I wondered who turned out to need Shiplog most." if asked else None)
+    assert data["plain_subject"] == ("Who needs Shiplog" if asked else None) and data["openings"] == []
