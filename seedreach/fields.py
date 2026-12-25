@@ -56,8 +56,11 @@ _INDUSTRY = re.compile(
     r"(?!\w))", re.I)
 _ENGINEER = re.compile(r"(?<!business )\b(engineer|developer|programmer|sde|swe)\b", re.I)
 # "a growth engineering intern", "Summer Intern, Design Engineering": the words before it say which engineering.
-# A season, year or degree may come in between: "Growth Engineering Summer 2027 Intern".
-_WHEN = (r"(?:[\s/]+(?:spring|summer|fall|autumn|winter|off[- ]cycle|20\d\d|ph\.?d\.?|msc?|bsc?|mba|undergrad(?:uate)?|"
+# A season, month, year or degree may come in between: "Growth Engineering Summer 2027 Intern".
+_WHEN = (r"(?:[\s/–-]+(?:spring|summer|fall|autumn|winter|off[- ]cycle|q[1-4]|20\d\d|"
+         r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|"
+         r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|"
+         r"ph\.?d\.?|msc?|bsc?|mba|undergrad(?:uate)?|"
          r"graduate|bachelor'?s|master'?s|student|remote|paid|part[- ]time|full[- ]time|\d+[- ]months?))*")
 _JOB_WORD = r"(?:intern(?:ship)?s?|co-?op|trainee|apprentice(?:ship)?|associate|new[ -]grad(?:uate)?|graduate)\b"
 _ENGINEERING_JOB = re.compile(
@@ -116,7 +119,6 @@ def fields_in(text: str) -> list[str]:
 
 # "Writing Intern for Software Engineering": what follows is the team, not the job.
 _BEFORE_TEAM = re.compile(rf"{INTERN_RE.pattern}(?=\s+(?:for|in|on|at|within|under|supporting)\b)", re.I)
-_PAST = re.compile(r"\b(?:ex|former|past|previous)\b", re.I)
 
 
 def _job_part(text: str) -> str:
@@ -129,8 +131,10 @@ def _job_part(text: str) -> str:
     return part[: team.end()] if team else part
 
 
-def _technical(text: str) -> Optional[bool]:
-    """Whether `text` names technical work; None when it names no kind of work at all."""
+def _technical(text: str, title: bool = True) -> Optional[bool]:
+    """Whether `text` names technical work; None when it names no kind of work at all. `title`: it is a job title or
+    the role asked for, where only the job counts ("Marketing Intern, Developer Tools"). False for an intro, which can
+    say later who they are ("a marketing intern last summer, now a software developer")."""
     everything = fields_in(text or "")
     if not everything:
         return None
@@ -138,8 +142,7 @@ def _technical(text: str) -> Optional[bool]:
             and set(everything) <= {"research", *TECHNICAL}:
         return everything != ["research"]  # "Research Intern, AI" is technical, plain "Research Intern" isn't
     job = _job_part(text)
-    # "Marketing Intern, Developer Tools" has named the job; "a design student, now a software engineer" hasn't yet
-    words = job if INTERN_RE.search(job) and not _PAST.search(job) else text
+    words = job if title and INTERN_RE.search(job) else text
     if _ENGINEER.search(words) or _ENGINEERING_JOB.search(job):
         return True
     strong = [name for name in fields_in(_INDUSTRY.sub(" ", words)) if name not in _WEAK]
@@ -156,7 +159,8 @@ def _own_words(profile: Profile) -> str:
 def is_technical(profile: Profile) -> bool:
     """True for engineering, AI and data candidates. The role asked for wins: a Computer Science student asking to
     be "a marketing intern" is not technical here. When nothing says, a GitHub link does."""
-    answer = _technical(_own_words(profile))
+    words = _own_words(profile)
+    answer = _technical(words, title=words == role_sought(profile.role_pitch or ""))
     return bool(profile.github) if answer is None else answer
 
 
@@ -167,7 +171,7 @@ def title_fits(title: str, profile: Profile) -> Optional[bool]:
         return None
     if technical != is_technical(profile):
         return False
-    return technical or bool(set(fields_in(title)) & set(fields_in(_own_words(profile))) - set(TECHNICAL))
+    return technical or bool(set(fields_in(_job_part(title))) & set(fields_in(_own_words(profile))) - set(TECHNICAL))
 
 
 # Words too common in profiles and company summaries to mean a shared interest.

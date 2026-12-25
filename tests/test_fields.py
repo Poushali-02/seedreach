@@ -46,6 +46,8 @@ QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad wee
     ("an intern", "a design student who did an engineering internship", False),  # background isn't who they are
     ("an intern", "a design student, now a software engineer", True),
     ("an intern", "a former marketing intern, now a software developer", True),
+    ("an intern", "a marketing intern last summer, now a software developer", True),
+    ("a marketing intern, developer tools", "", False),
     ("an intern", "a Computer Science student who tried software sales", True),
     ("a UX research intern", "", False),
     ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
@@ -73,6 +75,9 @@ def test_when_nothing_says_a_github_link_decides():
     ("User Research Intern", False, False, True),
     ("Finance Intern", False, False, False),
     ("Software Sales Intern", False, False, False),
+    ("HR Intern, Marketing Team", False, False, False),  # the job, not the team
+    ("Marketing Intern for User Research", False, True, False),
+    ("Summer Intern, Marketing", False, True, False),
     ("Summer Intern", None, None, None),  # doesn't say
 ])
 def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing, psychology):
@@ -83,7 +88,7 @@ def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing,
     "Growth Engineering Intern", "Design Engineering Intern", "Cloud Compliance Engineering Intern",
     "Summer Intern, Growth Engineering", "Financial Software Engineering Intern", "Health Data Engineering Intern",
     "Clinical Data Science Intern", "Research Scientist Intern, Machine Learning", "Research Intern, AI", "AI Research Intern",
-    "Growth Engineering Summer Intern", "Design Engineering 2027 Summer Internship", "Clinical Data Science PhD Intern",
+    "Growth Engineering Summer Intern", "Growth Engineering May-August 2027 Intern", "Design Engineering 2027 Summer Internship", "Clinical Data Science PhD Intern",
     "Intern, Growth Engineering Summer 2027", "AI Research Summer Intern", "Intern for Growth Engineering",
     "Software Engineering Intern for Marketing", "AI Intern, Sales Team", "Research Intern for Machine Learning",
 ])
