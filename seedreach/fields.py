@@ -114,23 +114,35 @@ def fields_in(text: str) -> list[str]:
     return [name for _, name in sorted(found)]
 
 
+# "Writing Intern for Software Engineering": what follows is the team, not the job.
+_BEFORE_TEAM = re.compile(rf"{INTERN_RE.pattern}(?=\s+(?:for|in|on|at|within|under|supporting)\b)", re.I)
+_PAST = re.compile(r"\b(?:ex|former|past|previous)\b", re.I)
+
+
 def _job_part(text: str) -> str:
-    """The first part of a title or pitch that names a kind of work: "Marketing Intern, Engineering" -> "Marketing
-    Intern", and "Summer Intern, Growth Engineering" -> "Growth Engineering"."""
+    """The first part of a title or pitch that names a kind of work, without the team it's in: "Marketing Intern,
+    Engineering" -> "Marketing Intern", "Writing Intern for Software Engineering" -> "Writing Intern", and "Summer
+    Intern, Growth Engineering" -> "Growth Engineering"."""
     parts = _PITCH_BACKGROUND.split(_BRACKETED.sub(" ", text))
-    return next((part for part in parts if part and fields_in(part)), text)
+    part = next((part for part in parts if part and fields_in(part)), text)
+    team = next((m for m in _BEFORE_TEAM.finditer(part) if fields_in(part[: m.start()])), None)
+    return part[: team.end()] if team else part
 
 
 def _technical(text: str) -> Optional[bool]:
     """Whether `text` names technical work; None when it names no kind of work at all."""
-    found = fields_in(_INDUSTRY.sub(" ", text or ""))
-    if not found:
+    everything = fields_in(text or "")
+    if not everything:
         return None
-    if _ENGINEER.search(text) or _ENGINEERING_JOB.search(_job_part(text)):
+    if _RESEARCH_JOB.search(text) and not _PEOPLE_RESEARCH.search(text) \
+            and set(everything) <= {"research", *TECHNICAL}:
+        return everything != ["research"]  # "Research Intern, AI" is technical, plain "Research Intern" isn't
+    job = _job_part(text)
+    # "Marketing Intern, Developer Tools" has named the job; "a design student, now a software engineer" hasn't yet
+    words = job if INTERN_RE.search(job) and not _PAST.search(job) else text
+    if _ENGINEER.search(words) or _ENGINEERING_JOB.search(job):
         return True
-    strong = [name for name in found if name not in _WEAK]
-    if set(strong) <= {"research", "engineering"} and _RESEARCH_JOB.search(text) and not _PEOPLE_RESEARCH.search(text):
-        return found != ["research"]  # "Research Intern, AI" is technical, plain "Research Intern" isn't
+    strong = [name for name in fields_in(_INDUSTRY.sub(" ", words)) if name not in _WEAK]
     return strong[0] == "engineering" if strong else True
 
 

@@ -388,7 +388,8 @@ class Pipeline:
             if boards.problems:
                 self._record("INFO", domain, f"job boards not read: {', '.join(boards.problems)}")
         draft_role = matching_role(role, self.profile, internship_only=role_is_internship)
-        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role)
+        linkedin = (generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role,
+                                      role_is_internship=role_is_internship)
                     if self.settings.linkedin_note_max > 0 else None)
         about = dict(company=company.company_name, founder=founder, role=role, apply_url=apply_url,
                      role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
@@ -439,7 +440,7 @@ class Pipeline:
             self._count_usage(trace)
             if linkedin and plain.question:  # written above with the neutral line
                 linkedin = generate_linkedin(company, self.profile, self.settings.linkedin_note_max, draft_role,
-                                             plain.question)
+                                             plain.question, role_is_internship)
         return Finding(domain, url, source, company, founder, email, role=role, apply_url=apply_url,
                        role_posted=role_posted, size=facts.summary() if facts else "", linkedin=linkedin,
                        subject=subject, role_is_internship=role_is_internship, founder_linkedin=founder_linkedin,
@@ -479,7 +480,8 @@ class Pipeline:
                                       founder_name=found.founder), **about)
         draft_role = matching_role(found.role, self.profile, internship_only=found.role_is_internship)
         draft = generate_email(found.company, self.profile, role=draft_role, subject=found.subject,
-                               question=found.plain.question, plain_subject=found.plain.subject_line)
+                               question=found.plain.question, plain_subject=found.plain.subject_line,
+                               role_is_internship=found.role_is_internship)
         if self.dry_run:
             return Result(domain, "drafted", f"dry run ({email.source}: {email.confidence}){role_note}",
                           draft, email.email, **about)

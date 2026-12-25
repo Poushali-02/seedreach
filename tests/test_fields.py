@@ -44,6 +44,8 @@ QUESTION = "I wondered at what point a nurse starts to trust Acme with a bad wee
     ("a research intern", "", False),
     ("an AI policy research intern", "", False),
     ("an intern", "a design student who did an engineering internship", False),  # background isn't who they are
+    ("an intern", "a design student, now a software engineer", True),
+    ("an intern", "a former marketing intern, now a software developer", True),
     ("an intern", "a Computer Science student who tried software sales", True),
     ("a UX research intern", "", False),
     ("a marketing intern", "a Computer Science student", False),  # the role asked for wins
@@ -82,7 +84,8 @@ def test_a_title_fits_only_its_own_kind_of_candidate(title, engineer, marketing,
     "Summer Intern, Growth Engineering", "Financial Software Engineering Intern", "Health Data Engineering Intern",
     "Clinical Data Science Intern", "Research Scientist Intern, Machine Learning", "Research Intern, AI", "AI Research Intern",
     "Growth Engineering Summer Intern", "Design Engineering 2027 Summer Internship", "Clinical Data Science PhD Intern",
-    "Intern, Growth Engineering Summer 2027", "AI Research Summer Intern",
+    "Intern, Growth Engineering Summer 2027", "AI Research Summer Intern", "Intern for Growth Engineering",
+    "Software Engineering Intern for Marketing", "AI Intern, Sales Team", "Research Intern for Machine Learning",
 ])
 def test_an_engineer_keeps_technical_openings_that_name_another_field(title):
     role = Role(title, "u1", "ashby:acme", date(2026, 12, 1))
@@ -93,7 +96,8 @@ def test_an_engineer_keeps_technical_openings_that_name_another_field(title):
 
 @pytest.mark.parametrize("title", ["Marketing Intern, Engineering", "Market Research Intern, AI", "User Research Intern (AI)",
                                    "AI Policy Research Intern", "HR Intern, Data Platform",
-                                   "Growth Engineering Program Manager Intern"])
+                                   "Growth Engineering Program Manager Intern", "Marketing Intern, Developer Tools",
+                                   "Technical Writing Intern for Software Engineering Summer 2027"])
 def test_an_engineer_is_not_offered_other_jobs_that_mention_engineering(title):
     assert BoardCheck([Role(title, "u1", "ashby:acme")]).best_for(ENGINEER) is None
 
@@ -139,6 +143,15 @@ def test_an_internship_never_hides_a_new_grad_opening_from_someone_not_asking_fo
     assert opening_for({"openings": [r.to_dict() for r in board.roles]}, junior).url == "u2"
     assert BoardCheck([newer]).best_for(junior) == newer  # all there is: for the digest, never the email
     assert matching_role(newer.title, junior, internship_only=newer.internship) is None
+
+
+def test_a_full_time_trainee_opening_is_named_when_the_board_says_it_is_not_an_internship():
+    junior = dataclasses.replace(ENGINEER, role_pitch="a backend engineer", looking_for=("junior",))
+    title = "New Grad Software Engineering Trainee"
+    assert title in generate_email(ACME, junior, role=title, role_is_internship=False).body
+    assert title in generate_linkedin(ACME, junior, role=title, role_is_internship=False).message
+    assert title not in generate_email(ACME, junior, role=title).body  # nothing says: read from the title
+    assert title not in generate_email(ACME, junior, role=title, role_is_internship=True).body
 
 
 def test_shared_research_gives_each_candidate_their_own_opening():
