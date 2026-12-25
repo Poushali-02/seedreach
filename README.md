@@ -340,8 +340,10 @@ notes across monorepo packages. Would love to connect.
   Email Verifier, at most `TOMBA_VERIFY_PER_RUN` (2) a run since its free plan has 50 checks a month; when the
   mailbox exists it counts as verified. Otherwise the guess is **not drafted**: the company is listed
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
-  (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the
-  site itself names them. For YC companies whose site names no founder, the founders listed on the
+  (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). An address in the site's format is likelier but just as
+  unchecked: it is drafted by default, and `DRAFT_PATTERN_EMAILS=0` puts those companies under *Needs a contact*
+  too, with their LinkedIn note, if you'd rather have fewer drafts and fewer bounces. A founder the model
+  names is only used if the site itself names them. For YC companies whose site names no founder, the founders listed on the
   company's YC page are used instead (the CEO first). That page also gives the founder's LinkedIn profile,
   which `status`, `linkedin` and the digest link to. It never shows their email: YC only says whether it
   holds one, and shows the address to signed-in users of Work at a Startup, which seedreach doesn't use.

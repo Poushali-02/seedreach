@@ -5,7 +5,8 @@ Every result carries a confidence:
   verified           Apollo, or a finder service, says the mailbox exists
   on site            a personal address printed on the company's pages
   generic            hello@ / founders@ / team@ printed on the site
-  pattern from site  the founder's name in the format the site's own addresses use (first.last@, first@)
+  pattern from site  the founder's name in the format the site's own addresses use (first.last@, first@); drafted
+                     to unless DRAFT_PATTERN_EMAILS=0, since nobody has checked that the mailbox exists
   guess              {first}@domain with no evidence beyond an MX record; the pipeline does not draft these
                      unless ALLOW_GUESSED_EMAILS is set. With Tomba keys, up to TOMBA_VERIFY_PER_RUN guesses a run
                      are checked with Tomba's Email Verifier first, and become "verified" when the mailbox exists.
@@ -74,6 +75,7 @@ def _at_domain(address: str, domain: str) -> bool:
 
 Source = Literal["apollo", "hunter", "prospeo", "tomba", "snov", "findymail", "mailto", "heuristic"]
 GUESS = "guess"
+PATTERN = "pattern from site"
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,11 @@ class EmailResult:
     @property
     def is_guess(self) -> bool:
         return self.confidence == GUESS
+
+    @property
+    def is_pattern(self) -> bool:
+        """The founder's name put into the site's own address format: likelier than a guess, still unchecked."""
+        return self.confidence == PATTERN
 
 
 def _slug(name: str) -> str:
@@ -381,7 +388,7 @@ class EmailFinder:
         pattern = self._site_pattern(personal)
         if f and pattern and (pattern == "first" or l) and has_mx(domain):
             local = f if pattern == "first" else f"{f}{pattern[5]}{l}"
-            return EmailResult(f"{local}@{domain}", "heuristic", "pattern from site")
+            return EmailResult(f"{local}@{domain}", "heuristic", PATTERN)
         if personal:
             return EmailResult(personal[0], "mailto", "on site")
         if generic:

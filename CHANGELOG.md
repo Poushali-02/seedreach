@@ -15,6 +15,11 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
+- **`DRAFT_PATTERN_EMAILS`** (on by default, so nothing changes unless you set it to `0`): whether to draft to an
+  address made from the founder's name and the format of the site's other addresses (the site shows `sam.lee@`, so
+  `ada.lovelace@`). Nobody has checked that such an address exists. With `0` the company goes under *Needs a
+  contact* with its LinkedIn note, like a bare guess, and no subject line is written for it. It applies to
+  `find()` and `find_leads()` too. New: `EmailResult.is_pattern`.
 - **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
   profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
   taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with

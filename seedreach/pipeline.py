@@ -397,6 +397,8 @@ class Pipeline:
         trace.email_source = f"{email.source} ({email.confidence})"
         if email.is_guess and not self.settings.allow_guessed_emails:
             return skip(f"{NEEDS_CONTACT}: guessed {email.email}, not verified")
+        if email.is_pattern and not self.settings.draft_pattern_emails:
+            return skip(f"{NEEDS_CONTACT}: guessed {email.email} from the site's address format, not verified")
         if self._generic_only(email, founder):
             reach = f"; reach {founder} directly" if founder else ""
             return skip(f"{NEEDS_CONTACT}: only a generic inbox ({email.email}){reach}")
