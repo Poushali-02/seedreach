@@ -1121,9 +1121,10 @@ def test_role_inboxes_are_never_used():
     from seedreach.enrichment.email_finder import EmailFinder, is_role_inbox
 
     for local in ("refunds", "loansupport", "customercare", "billing", "support", "help", "noreply",
-                  "grievance.officer", "privacy-team", "sales"):
+                  "grievance.officer", "privacy-team", "sales", "partnerships", "partner", "investors",
+                  "investor.relations", "ir", "recruiting", "hiring", "talent", "newsletter", "finance", "events"):
         assert is_role_inbox(local), local
-    for local in ("aniket", "shashwat.s", "ada", "hello", "founders", "team"):
+    for local in ("aniket", "shashwat.s", "ada", "hello", "founders", "team", "irene", "talia", "irfan.k"):
         assert not is_role_inbox(local), local
     # xPay's and ClickPe's sites print only support addresses: neither is drafted to as a person
     personal, generic = EmailFinder._site_addresses(
@@ -3242,3 +3243,69 @@ def test_a_normal_draft_is_not_reported_as_retried(tmp_path: Path):
     assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
     t = pipe.traces[-1]
     assert t.llm_calls == 2 and t.retried is False  # extraction + subject, neither asked twice
+
+
+@pytest.mark.parametrize("local, first, last, theirs", [
+    ("ian", "Ian", "Lee", True), ("ian.lee", "Ian", "Lee", True), ("ianlee", "Ian", "Lee", True),
+    ("ianl", "Ian", "Lee", True), ("lee.ian", "Ian", "Lee", True), ("leeian", "Ian", "Lee", True),
+    ("ian_acme", "Ian", None, True), ("ian2", "Ian", None, True), ("jose.r", "José", "Ruiz", True),
+    ("jean-luc", "Jean-Luc", "Roy", True), ("maryann", "Mary Ann", None, True),
+    ("brian", "Ian", "Lee", False), ("adriana", "Ian", None, False), ("christian", "Ian", "Lee", False),
+    ("samantha", "Sam", "Lee", False), ("adam", "Ada", "Lovelace", False), ("hello", "", "", False)])
+def test_an_address_is_the_founders_only_when_the_name_stands_on_its_own(local, first, last, theirs):
+    from seedreach.enrichment.email_finder import is_theirs
+
+    assert is_theirs(local, first, last or "") is theirs
+
+
+def test_a_colleague_whose_name_contains_the_founders_is_not_taken_for_them(monkeypatch):
+    from seedreach.enrichment import email_finder
+    from seedreach.enrichment.email_finder import EmailFinder
+
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    found = EmailFinder(Settings()).find("x.com", "X", "Ian", "Lee", ["brian@x.com", "partnerships@x.com"])
+    assert (found.email, found.confidence) == ("ian@x.com", "pattern from site")  # not brian@, "on site"
+    found = EmailFinder(Settings()).find("x.com", "X", "Ian", "Lee", ["brian@x.com", "ian.lee@x.com"])
+    assert (found.email, found.confidence) == ("ian.lee@x.com", "on site")
+
+
+def test_a_slow_dns_server_gets_a_second_try(monkeypatch):
+    import dns.exception
+    import dns.resolver
+    from seedreach.enrichment.email_finder import has_mx
+
+    answers = []
+
+    def resolve(self, domain, kind):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(dns.resolver.Resolver, "__init__", lambda self: None)
+    monkeypatch.setattr(dns.resolver.Resolver, "resolve", resolve)
+    answers[:] = [dns.exception.Timeout(), ["mx1"]]
+    assert has_mx("x.com") is True
+    answers[:] = [dns.exception.Timeout(), OSError("no network"), ["not asked a third time"]]
+    assert has_mx("x.com") is False and len(answers) == 1
+    answers[:] = [dns.resolver.NXDOMAIN(), ["not asked again"]]
+    assert has_mx("x.com") is False and len(answers) == 1
+
+
+def test_text_from_a_website_never_breaks_the_printed_report(tmp_path, monkeypatch, capsys):
+    from typer.testing import CliRunner
+    import main
+    from seedreach.db import Database
+    from seedreach.pipeline import Result
+
+    main._report(Result("acme.dev", "skipped", "not a software company: tools [/x] for [bold]cooks", to="ada[/x]@acme.dev"))
+    out = " ".join(capsys.readouterr().out.split())
+    assert "tools [/x] for [bold]cooks" in out and "ada[/x]@acme.dev" in out
+
+    db = Database(tmp_path / "t.db")
+    db.mark_skipped("acme.dev", "https://acme.dev", "hn", "needs contact: a [/x] b", company_name="Acme [/x]",
+                    founder_name="Ada [/y]")
+    db.log("ERROR", "extraction failed: [/z]", "acme.dev")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    done = CliRunner().invoke(main.app, ["status"])
+    assert done.exit_code == 0, done.output
+    assert "[/z]" in done.output and "[/x]" in done.output

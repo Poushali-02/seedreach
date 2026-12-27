@@ -72,6 +72,16 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
 ### Fixed
+- **The founder's own address is recognised by whole names.** Any address containing the founder's first name used to
+  count as theirs, so `brian@` was drafted to as Ian's and `adam@` as Ada's. Now the name must stand on its own or be
+  followed by the surname (`ian@`, `ian.lee@`, `ianl@`, `lee.ian@`). New: `is_theirs()`.
+- `partnerships@`, `investors@`, `recruiting@`, `hiring@`, `talent@`, `newsletter@`, `finance@`, `events@` and `ir@` are
+  treated as role inboxes, not people: never drafted to, and not used to guess the site's address format.
+- **One bad moment no longer rules a company out for good.** A site that timed out, couldn't be reached (your own network
+  being down included) or answered HTTP 408, 429 or 5xx was recorded as skipped and never read again. It is now an
+  error, retried on the next run, and skipped only after failing on 3 different days. A slow DNS server also gets a
+  second try before "no founder email found". New: `SiteDown` (a `ScrapeError`) and `Database.days_logged()`.
+- Text from a website that looks like formatting (`[/x]`) no longer crashes the printed results or `status`.
 - Tomba and Prospeo are no longer switched off for the whole run after too many requests in one second or minute.
   Tomba's free plan allows 2 lookups a minute and 5 a day, so runs stopped using it after 2. The service now rests for
   that second or minute while the run goes on with other companies (nothing waits), and is then asked again. The day's

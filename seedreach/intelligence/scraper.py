@@ -54,6 +54,10 @@ class NotPublic(ScrapeError):
     """The address leads to a machine that isn't on the public internet: never read, by any reader."""
 
 
+class SiteDown(ScrapeError):
+    """The site didn't answer, or answered that it's busy or broken: it may well work on another day."""
+
+
 class ScrapeDeferred(ScrapeError):
     """Not readable this run, but it may be next run (the Firecrawl budget was spent): don't skip for good."""
 
@@ -186,14 +190,16 @@ class Scraper:
                     raise ScrapeError(f"{url} is not an HTML page")
                 return resp.text, str(resp.url)
             except httpx.HTTPStatusError as exc:
-                if exc.response.status_code < 500:  # 4xx will not improve on retry
+                if exc.response.status_code in (408, 429):  # too slow or too many requests: not now
+                    raise SiteDown(f"HTTP {exc.response.status_code} for {url}") from exc
+                if exc.response.status_code < 500:  # other 4xx will not improve on retry
                     raise ScrapeError(f"HTTP {exc.response.status_code} for {url}") from exc
                 last = exc
             except httpx.HTTPError as exc:
                 if is_private_address(exc):
                     raise NotPublic(f"Could not fetch {url}: {exc}") from exc
                 last = exc
-        raise ScrapeError(f"Could not fetch {url}: {last}")
+        raise SiteDown(f"Could not fetch {url}: {last}")
 
     def fetch(self, url: str) -> ScrapedPage:
         try:
@@ -224,7 +230,8 @@ class Scraper:
             except ScrapeDeferred as spent:
                 raise ScrapeDeferred(f"{plain_error}; {spent}") from plain_error
             except ScrapeError as crawl_error:
-                raise ScrapeError(f"{plain_error}; Firecrawl: {crawl_error}") from plain_error
+                kind = SiteDown if isinstance(plain_error, SiteDown) else ScrapeError
+                raise kind(f"{plain_error}; Firecrawl: {crawl_error}") from plain_error
             page.read_with = "firecrawl"
             log.info("%s read with Firecrawl (plain scraper: %s)", url, plain_error)
             return page

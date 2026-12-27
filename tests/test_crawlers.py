@@ -146,12 +146,13 @@ def test_the_pipeline_retries_a_deferred_company_next_run(tmp_path):
     pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), Database(tmp_path / "t.db"), False, False
     pipe.run_id, pipe.traces, pipe.founder_pages = "run-1", [], {}
     pipe.company_facts = NS(enabled=False, lookup=lambda d: None)
+    pipe.can_read_mail = False
 
     def spent(url):
         raise ScrapeDeferred("Firecrawl budget for this run is spent (20 pages)")
     pipe.scraper = NS(fetch=spent)
     result = pipe.process("https://acme.dev", "hn")
-    assert result.outcome == "error" and pipe.db.status_of("acme.dev") is None  # not skipped: next run tries again
+    assert result.outcome == "error" and "budget" in result.detail and pipe.db.status_of("acme.dev") is None  # not skipped: next run tries again
 
 
 def test_a_thin_page_upgraded_by_firecrawl_keeps_the_plain_reads_addresses():
@@ -232,3 +233,52 @@ def test_a_team_page_that_redirects_off_site_is_never_read():
     page = scraper.fetch("https://acme.dev")
     assert "bo@other.example" not in page.mailtos and "Bo Chen" not in page.text
     assert page.pages == ["https://acme.dev"]
+
+
+@pytest.mark.parametrize("answer", [500, 502, 503, 429, 408, httpx.ReadTimeout("slow"), httpx.ConnectError("no network")])
+def test_a_site_that_is_down_is_told_apart_from_one_that_cannot_be_read(answer):
+    from seedreach.intelligence.scraper import ScrapeDeferred, SiteDown
+
+    def handler(request):
+        if isinstance(answer, Exception):
+            raise answer
+        return httpx.Response(answer, text="busy", request=request)
+    client = lambda: httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(SiteDown):
+        Scraper(Settings(), client=client()).fetch("https://acme.dev")
+    with pytest.raises(SiteDown):  # Firecrawl couldn't read it either
+        Scraper(Settings(), client=client(), firecrawl=firecrawl({})).fetch("https://acme.dev")
+    assert not issubclass(SiteDown, ScrapeDeferred)  # that one, from a team page, postpones the whole company
+
+
+def test_a_team_page_that_is_down_does_not_postpone_the_company():
+    page = Scraper(Settings(), client=site({"https://acme.dev": (200, HOME), "https://acme.dev/team": (503, "busy")})
+                   ).fetch("https://acme.dev")
+    assert page.pages == ["https://acme.dev"]
+
+
+def test_a_site_that_is_down_is_retried_and_skipped_after_three_different_days(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    import seedreach.db as database
+    import seedreach.pipeline as pipeline
+    from seedreach.intelligence.scraper import SiteDown
+
+    pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+    pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), database.Database(tmp_path / "t.db"), False, False
+    pipe.run_id, pipe.traces, pipe.founder_pages = "run-1", [], {}
+    pipe.company_facts = NS(enabled=False, lookup=lambda d: None)
+    pipe.can_read_mail = False
+
+    def down(url):
+        raise SiteDown(f"Could not fetch {url}: timed out")
+    pipe.scraper = NS(fetch=down)
+
+    def visit(day):
+        monkeypatch.setattr(database, "_now", lambda: f"2026-12-{day}T07:00:00+00:00")
+        return pipe.process("https://acme.dev", "hn").outcome, pipe.db.status_of("acme.dev")
+    assert visit("01") == visit("01") == visit("01") == ("error", None)  # one bad day counts once
+    pipe.db.log("INFO", pipeline.SITE_DOWN, "other.dev")
+    assert visit("02") == ("error", None)
+    assert visit("03") == ("skipped", "skipped")
+    assert visit("04") == ("duplicate", "skipped")

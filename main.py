@@ -69,14 +69,14 @@ def _pipeline(db: Database, dry_run: bool, *, include_large: bool = False) -> Pi
     try:
         return Pipeline(get_settings(), db, dry_run=dry_run, include_large=include_large)
     except (ExtractionError, Exception) as exc:  # missing key, OAuth failure, ...
-        console.print(f"[red]Setup failed:[/red] {exc}")
+        console.print(f"[red]Setup failed:[/red] {escape(str(exc))}")
         raise typer.Exit(1)
 
 
 def _report(result: Result) -> None:
     style = _STYLE.get(result.outcome, "white")
-    to = f" -> {result.to}" if result.to else ""
-    console.print(f"[{style}]{result.outcome.upper():9}[/{style}] {result.domain}{to}  [dim]{result.detail}[/dim]")
+    to = f" -> {escape(result.to)}" if result.to else ""
+    console.print(f"[{style}]{result.outcome.upper():9}[/{style}] {escape(result.domain)}{to}  [dim]{escape(result.detail)}[/dim]")
     if result.draft and "dry run" in result.detail:
         # the subject (and body) can come from the model: escape them so "[" isn't read as Rich markup
         console.print(Panel(escape(result.draft.body), title=escape(f"Subject: {result.draft.subject}"),
@@ -138,7 +138,7 @@ def run(
     try:
         results = pipe.run(limit, source, on_result=_report)
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     alerts = pipe.job_alerts()  # empty unless JOB_ALERTS=1
     _print_openings(alerts, "from your job alerts")
@@ -202,7 +202,7 @@ def add_target(
         try:
             url = normalize_url(raw)
         except ValueError as exc:
-            console.print(f"[red]{prefix}{exc}[/red]")
+            console.print(f"[red]{prefix}{escape(str(exc))}[/red]")
             invalid += 1
             return
         domain = domain_of(url)
@@ -215,13 +215,13 @@ def add_target(
 
     if csv is not None:
         if not csv.is_file():
-            console.print(f"[red]File not found: {csv}[/red]")
+            console.print(f"[red]File not found: {escape(str(csv))}[/red]")
             raise typer.Exit(1)
         # newline="": the csv module's own line handling, so a line break inside a quoted cell stays in the cell
         with csv.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
             reader = csv_mod.DictReader(f)
             if not reader.fieldnames:
-                console.print(f"[red]Empty CSV file: {csv}[/red]")
+                console.print(f"[red]Empty CSV file: {escape(str(csv))}[/red]")
                 raise typer.Exit(1)
             url_col = None
             for candidate in ("url", "website"):
@@ -232,7 +232,7 @@ def add_target(
                 if url_col:
                     break
             if not url_col:
-                console.print(f"[red]No 'url' or 'website' column found in {csv}[/red]")
+                console.print(f"[red]No 'url' or 'website' column found in {escape(str(csv))}[/red]")
                 raise typer.Exit(1)
             for row in reader:
                 _enqueue(row.get(url_col) or "", prefix=f"Row {reader.line_num}: ")
@@ -295,7 +295,7 @@ def track(briefs: Optional[Path] = BRIEFS_OPTION) -> None:
     try:
         gmail.ensure_authenticated()
     except GmailError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1)
     if not can_read:
         console.print("[yellow]Your Gmail token can only write drafts, so only drafts that left Drafts are seen "
@@ -318,7 +318,7 @@ def brief(
     try:
         name = domain_of(normalize_url(domain))
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     db = _db()
     row = next((r for r in db.drafted() if r["domain"] == name), None)
@@ -338,7 +338,7 @@ def brief(
             scraper, extractor = _brief_tools()
             saved = write_brief(db.company_url(name), company, scraper, extractor, profile)
         except (ProfileError, ScrapeError, ExtractionError) as exc:
-            console.print(f"[red]No brief: {exc}[/red]")
+            console.print(f"[red]No brief: {escape(str(exc))}[/red]")
             raise typer.Exit(1)
         db.save_brief(name, saved.model_dump_json())
     console.print(escape(ReplyBrief(name, company, who, when, saved).text()))
@@ -354,7 +354,7 @@ def mark(
         name = domain_of(normalize_url(domain))
         found = _db().set_stage(name, stage.lower(), "manual")
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     if not found:
         console.print(f"[yellow]{name} has no draft, so there's nothing to track.[/yellow]")
@@ -390,14 +390,14 @@ def followups(
     try:
         profile = load_profile(get_settings().profile_path)
     except ProfileError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     gmail = GmailDraftClient(settings.google_credentials_file, settings.google_token_file, settings.headless,
                              read_mail=True)
     try:
         gmail.ensure_authenticated()
     except GmailError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1)
     days = settings.follow_up_after_days if after_days is None else after_days
     done = draft_followups(_db(), gmail, profile, days, settings.follow_ups_per_run if limit is None else limit,
@@ -417,7 +417,7 @@ def linkedin(
     try:
         name = domain_of(normalize_url(domain)) if domain else ""
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     rows = _db().linkedin_texts(name, limit)
     if not rows:
@@ -480,7 +480,8 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
         for col in ("Domain", "Status", "Founder email", "Email source", "Reason"):
             table.add_column(col)
         for r in recent:
-            table.add_row(r["domain"], r["status"], r["founder_email"] or "-", r["email_source"] or "-", r["reason"] or "")
+            table.add_row(r["domain"], r["status"], escape(r["founder_email"] or "-"), r["email_source"] or "-",
+                          escape(r["reason"] or ""))
         console.print(table)
     runs = db.recent_runs(5)
     if runs:
@@ -505,7 +506,8 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
         for r in waiting:
             find = (founder_linkedin_link(r["founder_linkedin"], r["founder_name"], r["company_name"] or "")
                     if r["founder_name"] else "-")
-            table.add_row(r["domain"], r["company_name"] or "-", r["founder_name"] or "-", r["reason"], find)
+            table.add_row(r["domain"], escape(r["company_name"] or "-"), escape(r["founder_name"] or "-"),
+                          escape(r["reason"]), escape(find))
         console.print(table)
     alerts = db.recent_alert_jobs(10)
     if alerts:
@@ -525,7 +527,7 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
     if log_rows:
         console.print("\n[bold]Recent events[/bold]")
         for e in reversed(log_rows):
-            console.print(f"[dim]{e['ts']}[/dim] {e['level']:5} {e['domain'] or ''} {e['message']}")
+            console.print(f"[dim]{e['ts']}[/dim] {e['level']:5} {escape(e['domain'] or '')} {escape(e['message'])}")
 
 
 if __name__ == "__main__":
