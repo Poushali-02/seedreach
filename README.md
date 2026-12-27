@@ -338,7 +338,8 @@ notes across monorepo packages. Would love to connect.
   the free plan seedreach notices the refusal once and stops asking), the founder's own address on the site,
   then email-finder services in order: Hunter, Prospeo, Tomba, Snov, Findymail (each only with its key; only
   an address the service verified counts, except Findymail, whose results are labelled `found`; a service that
-  says its key is wrong or its credits are used up is skipped for the rest of the run; when Hunter says the founder
+  says its key is wrong or its credits are used up is skipped for the rest of the run; Tomba and Prospeo, when asked
+  too often in a second or a minute, rest that long while the run goes on, and are asked again; when Hunter says the founder
   asked it not to process their data, nothing further is tried and the company is skipped), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
   then a generic inbox (`hello@`). With Tomba keys, a bare `{first}@domain` guess is first checked with Tomba's
   Email Verifier, at most `TOMBA_VERIFY_PER_RUN` (2) a run since its free plan has 50 checks a month; when the

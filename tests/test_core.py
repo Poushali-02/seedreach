@@ -536,6 +536,89 @@ def test_a_service_out_of_credits_is_skipped_and_the_next_one_tried(monkeypatch:
 
 
 TOMBA_ONLY = dict(tomba_api_key="t", tomba_secret_key="ts")
+# The headers of a 429, as each service's docs describe them
+_LEFT = lambda day, minute, **more: {"x-daily-request-left": day, "x-minute-request-left": minute, **more}
+A_SECOND = {"tomba": _LEFT("4", "1", **{"Retry-After": "1"}), "prospeo": _LEFT("40", "12", **{"x-second-request-left": "0"})}
+A_MINUTE = {"tomba": _LEFT("3", "0", **{"Retry-After": "58"}), "prospeo": _LEFT("30", "0", **{"x-second-request-left": "0"})}
+A_DAY = {"tomba": _LEFT("0", "0", **{"Retry-After": "81000"}), "prospeo": _LEFT("0", "9", **{"x-second-request-left": "0"})}
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch):
+    """The email finder's clock, moved by hand: clock.now += seconds. Sleeping fails the test."""
+    from types import SimpleNamespace
+    c = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(email_finder, "time", SimpleNamespace(monotonic=lambda: c.now))
+    return c
+
+
+def _busy(name, monkeypatch, answers):
+    """A finder with one service, which gives `answers` in turn: the headers of a 429, or an address it verified."""
+    import httpx
+    left = list(answers)
+
+    def answer(request):
+        a = left.pop(0)
+        if isinstance(a, dict):
+            return httpx.Response(429, headers=a, json={"error": "Rate limit exceeded"})
+        return httpx.Response(200, json={"data": {"email": a, "verification": {"status": "valid"}},
+                                         "person": {"email": {"email": a, "status": "VERIFIED"}}})
+    keys = TOMBA_ONLY if name == "tomba" else {"prospeo_api_key": "p"}
+    return _services({f"api.{name}.io": answer}, monkeypatch, **keys)
+
+
+def _ask(f, domain="shiplog.dev"):
+    return f.find(domain, "S", "Ada", "L", [])
+
+
+@pytest.mark.parametrize("name", ["tomba", "prospeo"])
+@pytest.mark.parametrize("limit, seconds", [(A_SECOND, 1), (A_MINUTE, 60)], ids=["second", "minute"])
+def test_a_service_asked_too_often_rests_and_is_asked_again(monkeypatch, clock, name, limit, seconds):
+    f, seen = _busy(name, monkeypatch, [limit[name], "ada@acme.dev", limit[name], "ada@loopline.dev"])
+    assert _ask(f) is None
+    clock.now += seconds - 0.5
+    assert _ask(f) is None and len(seen) == 1  # still resting: not asked, and the run didn't wait
+    clock.now += 0.5
+    assert _ask(f, "acme.dev").source == name
+    assert _ask(f) is None  # too often again, after an answer in between: it rests again
+    clock.now += seconds
+    assert _ask(f, "loopline.dev").source == name and f.finders == [name]
+
+
+@pytest.mark.parametrize("name", ["tomba", "prospeo"])
+@pytest.mark.parametrize("answers", ["the day's limit", "no word on which", "a date", "refused after a rest"])
+def test_any_other_429_turns_the_service_off_for_the_run(monkeypatch, clock, name, answers):
+    given = {"the day's limit": [A_DAY[name]], "no word on which": [{}],
+             "a date": [{"Retry-After": "Sun, 27 Dec 2026 00:00:00 GMT"}],
+             "refused after a rest": [A_MINUTE[name], A_MINUTE[name]]}[answers]
+    f, seen = _busy(name, monkeypatch, given)
+    for _ in range(4):
+        assert _ask(f) is None
+        clock.now += 60
+    assert f.finders == [] and len(seen) == len(given)
+
+
+def test_while_one_service_rests_the_next_is_asked(monkeypatch: pytest.MonkeyPatch, clock):
+    import httpx
+    f, seen = _services({"api.tomba.io": lambda r: httpx.Response(429, headers=A_MINUTE["tomba"]),
+                         "app.findymail.com": _r(contact={"email": "ada@shiplog.dev"})}, monkeypatch,
+                        **TOMBA_ONLY, findymail_api_key="f")
+    assert _ask(f).source == "findymail" and _ask(f).source == "findymail"
+    assert sum("tomba" in s for s in seen) == 1 and f.finders == ["tomba", "findymail"]
+
+
+def test_a_refused_tomba_check_isnt_used_up(monkeypatch: pytest.MonkeyPatch, clock):
+    import httpx
+    answers = [httpx.Response(429, headers=A_MINUTE["tomba"]),
+               httpx.Response(200, json={"data": {"email": {"status": "valid"}}})]
+    f, seen = _services({"api.tomba.io/v1/email-finder": _r(data={}),
+                         "api.tomba.io/v1/email-verifier": lambda r: answers.pop(0)}, monkeypatch, **TOMBA_ONLY)
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    assert _ask(f).is_guess and _ask(f).is_guess and f.verify_left == 2
+    assert sum("email-verifier" in s for s in seen) == 1  # it rests; the Email Finder, counted apart, doesn't
+    assert sum("email-finder" in s for s in seen) == 2
+    clock.now += 60
+    assert _ask(f).confidence == "verified" and f.verify_left == 1
 
 
 def _verifier(status_or_code, monkeypatch, **keys):
