@@ -80,6 +80,28 @@ def test_generator_is_plain_text_even_with_markdown_input():
     assert not re.search(r"[*#`]", draft.body + draft.subject)
 
 
+@pytest.mark.parametrize("style", ["short", "long"])
+def test_a_profile_never_stops_an_email(style):
+    from datetime import datetime
+
+    from seedreach.outreach.generator import generate_followup, generate_linkedin
+
+    mine = dataclasses.replace(
+        PROFILE, email_style=style, intro="an F# developer (#1 in my class)", projects={},
+        experience="I built **Shiplog**, a `C#` service with *zero* downtime.\n# Work\n* Shipped it.",
+        portfolio="https://ada.dev/#/work", subject="**Joining** {company}")
+    company = _company("DevTools")
+    draft = generate_email(company, mine)
+    assert draft.subject == "Joining Shiplog"
+    assert "an F# developer (#1 in my class)" in draft.body and "https://ada.dev/#/work" in draft.body
+    assert "I built Shiplog, a C# service with zero downtime." in draft.body
+    assert "**" not in draft.body and "`" not in draft.body and not re.search(r"^\s*[*#]\s", draft.body, re.M)
+    followup = generate_followup("Shiplog", "Ada", mine, datetime(2026, 12, 1), subject="C# at Shiplog")
+    assert followup.subject == "Re: C# at Shiplog"
+    note = generate_linkedin(company, mine)
+    assert note and "an F# developer" in note.note and "a C# service" in note.message
+
+
 def test_generator_greeting_and_empty_optional_fields():
     for profile in (PROFILE, LONG):
         body = generate_email(_company("Other", founder_first_name=None), profile).body
@@ -215,10 +237,8 @@ def test_short_email_is_short_with_one_project_and_one_ask():
     assert matching_role("Backend Intern", background, internship_only=True) is None
     assert generate_email(_company("DevTools"), background).subject == "Joining Shiplog"
 
-    # Markdown characters inside role_pitch must fall back to DEFAULT_ASK cleanly instead of crashing _assert_plain_text.
-    csharp = dataclasses.replace(engineer, role_pitch="a C# engineer")
-    csharp_draft = generate_email(_company("DevTools"), csharp)
-    assert DEFAULT_ASK.replace("{company}", "Shiplog") in csharp_draft.body
+    csharp = dataclasses.replace(engineer, role_pitch="a C# engineer")  # not markdown: the role is still named
+    assert "I'd love to join Shiplog as a C# engineer." in generate_email(_company("DevTools"), csharp).body
 
     from seedreach.enrichment.job_boards import Board, _roles_from
     lever_intern = _roles_from(Board("lever", "acme"), [{"text": "Backend Engineer", "hostedUrl": "u",
