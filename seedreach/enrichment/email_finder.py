@@ -55,8 +55,10 @@ _ROLE_WORDS = (
     "support", "refund", "billing", "invoice", "payment", "customer", "service", "complaint", "grievance",
     "compliance", "privacy", "legal", "abuse", "security", "noreply", "no-reply", "donotreply", "postmaster",
     "webmaster", "careers", "feedback", "enquir", "inquir", "nodal", "press", "marketing",
+    "partner", "investor", "recruit", "newsletter",
 )
-_ROLE_EXACT = {"help", "sales", "admin", "media", "pr", "jobs", "hr", "care", "ops", "kyc", "accounts", "bd"}
+_ROLE_EXACT = {"help", "sales", "admin", "media", "pr", "jobs", "hr", "care", "ops", "kyc", "accounts", "bd",
+               "ir", "hiring", "talent", "finance", "events"}
 
 
 def is_role_inbox(local_part: str) -> bool:
@@ -102,13 +104,29 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", ascii_name.lower())
 
 
-def has_mx(domain: str, timeout: float = 5.0) -> bool:
-    try:
-        resolver = dns.resolver.Resolver()
-        resolver.lifetime = timeout
-        return len(resolver.resolve(domain, "MX")) > 0
-    except (dns.exception.DNSException, OSError):
+def is_theirs(local_part: str, first: str, last: str = "") -> bool:
+    """Whether the part before the @ is this person's name: ada@, ada.lovelace@, adal@, lovelace.ada@. A name inside
+    another word doesn't count: brian@ is not Ian's."""
+    f, l = _slug(first), _slug(last)
+    if not f:
         return False
+    local = re.sub(r"[^a-z]", "", local_part.lower())
+    if f in re.split(r"[^a-z]+", local_part.lower()) or local == f or (l and local == l + f):
+        return True
+    return bool(l) and local.startswith(f) and l.startswith(local[len(f):])
+
+
+def has_mx(domain: str, timeout: float = 5.0) -> bool:
+    for _attempt in range(2):  # a slow or failing DNS server gets a second try: "no" skips the company for good
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.lifetime = timeout
+            return len(resolver.resolve(domain, "MX")) > 0
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            return False
+        except (dns.exception.DNSException, OSError):
+            continue
+    return False
 
 
 def _limit_hit(resp: httpx.Response) -> Optional[str]:
@@ -418,7 +436,8 @@ class EmailFinder:
         if first and (result := self._apollo(domain, company, first, last)):
             return result
         personal, generic = self._site_addresses(domain, mailtos)
-        if f and (mine := next((m for m in personal + generic if f in _slug(m.split("@")[0])), None)):
+        if f and (mine := next((m for m in personal + generic
+                               if is_theirs(m.split("@")[0], first or "", last or "")), None)):
             return EmailResult(mine, "mailto", "on site")
         try:
             if first and (result := self._services(domain, first, last)):  # after the site: credits only when needed

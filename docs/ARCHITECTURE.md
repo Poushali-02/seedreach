@@ -36,7 +36,8 @@ python main.py run --limit 5
       Firecrawl reads the site when the plain scraper failed or got almost no text (blocked, or built by
       JavaScript), through the same parser, and a page the site still refuses is never used; Tavily searches
       the company's own site for a team or about page when the homepage links none, ranked by the same rules
-      as homepage links. Both are recorded in the event log.
+      as homepage links. Both are recorded in the event log. A site that is down (no answer, HTTP 408, 429 or 5xx:
+      `SiteDown`) is retried on later runs and skipped after 3 different days; one that can't be read is skipped at once.
    4. Asks the LLM for a structured `CompanyProfile`: name, summary, domain, founder name, what the
       company sells and a one-line technical opener (`seedreach/intelligence/extractor.py`). The output is
       validated with Pydantic and retried once if invalid. A news article or job posting is skipped, and
@@ -53,7 +54,7 @@ python main.py run --limit 5
    6. Finds an email, best first: Apollo-verified (if configured), the founder's own address on the
       site, the founder's name in the site's address format, anyone's address on the site, a generic
       inbox (`seedreach/enrichment/email_finder.py`). Support and role inboxes (`refunds@`, `support@`,
-      `billing@`, ...) are never used (`is_role_inbox`). A bare `{first}@domain` guess is recorded as
+      `partnerships@`, ...) are never used (`is_role_inbox`). A bare `{first}@domain` guess is recorded as
       "needs contact" instead of drafted, unless `ALLOW_GUESSED_EMAILS` is set. So is a generic inbox
       (`hello@`, `info@`) when a founder is known, unless `GENERIC_INBOX` says otherwise, and an address in the
       site's format when `DRAFT_PATTERN_EMAILS=0` (by default it is drafted).

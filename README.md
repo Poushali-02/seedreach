@@ -353,7 +353,7 @@ notes across monorepo packages. Would love to connect.
   which `status`, `linkedin` and the digest link to. It never shows their email: YC only says whether it
   holds one, and shows the address to signed-in users of Work at a Startup, which seedreach doesn't use.
 - **Support inboxes are never drafted to**: addresses like `refunds@`, `loansupport@`, `billing@`,
-  `customercare@` or `support@` reach a help desk, not a founder, so they're ignored even when they're the
+  `customercare@`, `support@`, `partnerships@` or `investors@` reach a desk, not a founder, so they're ignored even when they're the
   only address on the site.
 - **Generic inboxes**: when the site names a founder but the only address is a generic one (`hello@`,
   `info@`, `contact@`, `team@`), the company goes under *Needs a contact* instead of being drafted, because
@@ -429,7 +429,8 @@ notes across monorepo packages. Would love to connect.
   Drafts when seedreach may read them (see the tracker above). Drafted and skipped
   companies are never processed again (use `target <url> --force` to retry a skipped one). LLM or Gmail
   outages, and any unexpected error in one company, are not recorded as skips, so those companies are
-  retried next time; the run carries on with the next company.
+  retried next time; the run carries on with the next company. A site that is down is retried too, and skipped once it
+  has failed on 3 different days.
 
 ## How well it works
 

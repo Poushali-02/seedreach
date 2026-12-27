@@ -432,6 +432,13 @@ class Database:
                 (limit,),
             ).fetchall()
 
+    def days_logged(self, domain: str, message_start: str) -> int:
+        """On how many different days an event starting with this text was logged for this company."""
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT COUNT(DISTINCT substr(ts, 1, 10)) FROM events WHERE domain = ? AND substr(message, 1, ?) = ?",
+                (domain, len(message_start), message_start)).fetchone()[0]
+
     def recent_events(self, limit: int = 15) -> list[sqlite3.Row]:
         with self._conn() as conn:
             return conn.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()

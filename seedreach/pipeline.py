@@ -17,7 +17,7 @@ from seedreach.enrichment.company_facts import CompanyFactsClient
 from seedreach.enrichment.job_boards import JobBoardChecker, Role
 from seedreach.fields import is_technical
 from seedreach.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
-from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper
+from seedreach.intelligence.scraper import ScrapeDeferred, ScrapeError, Scraper, SiteDown
 from seedreach.intelligence.plain_opener import PlainOpener, write_plain_opener
 from seedreach.intelligence.subject import write_subject
 from seedreach.outreach.already_emailed import already_emailed
@@ -42,6 +42,8 @@ log = logging.getLogger(__name__)
 # Outcomes: drafted | skipped (recorded, never retried) | duplicate (already known) | error (not recorded, retryable)
 Reporter = Callable[["Result"], None]
 NEEDS_CONTACT = "needs contact"  # skip reason prefix: a company worth writing to, but no address we trust
+SITE_DOWN = "site not reachable this run"  # event and result prefix: tried again on the next run...
+SITE_DOWN_DAYS = 3  # ...until it failed on this many different days: then it's skipped like any unreadable site
 FOUNDER_INBOXES = {"founders", "founder"}  # generic-looking, but they reach the founders
 _PAGE_KIND = {
     "job_board": "a job-board page", "news": "a news article", "investor": "an investor's website",
@@ -310,6 +312,11 @@ class Pipeline:
         except ScrapeDeferred as exc:  # not read this run (Firecrawl budget spent): retried next run, not skipped
             self._record("INFO", domain, f"not read this run: {exc}")
             return Result(domain, "error", f"not read this run: {exc}")
+        except SiteDown as exc:  # one bad moment (theirs or your network's) must not rule the company out for good
+            self._record("INFO", domain, f"{SITE_DOWN}: {exc}")
+            if self.db.days_logged(domain, SITE_DOWN) >= SITE_DOWN_DAYS:
+                return self._skip(domain, url, source, f"scrape failed on {SITE_DOWN_DAYS} different days: {exc}")
+            return Result(domain, "error", f"{SITE_DOWN}: {exc}")
         except ScrapeError as exc:
             return self._skip(domain, url, source, f"scrape failed: {exc}")
         if kind := non_company_kind(urlparse(page.url).hostname or ""):  # redirected to a job board
