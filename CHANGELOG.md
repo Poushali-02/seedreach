@@ -72,6 +72,12 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
 ### Fixed
+- Tomba and Prospeo are no longer switched off for the whole run after too many requests in one second or minute.
+  Tomba's free plan allows 2 lookups a minute and 5 a day, so runs stopped using it after 2. The service now rests for
+  that second or minute while the run goes on with other companies (nothing waits), and is then asked again. The day's
+  limit, used-up credits, a 429 that doesn't say which limit it was, and a refusal right after a rest still turn it off
+  for the run. The same goes for Tomba's Email Verifier, and a refused check isn't taken from `TOMBA_VERIFY_PER_RUN`.
+  The "lookups are off" log line now names the limit that was hit.
 - A newer internship on a company's job board no longer hides a new-grad opening from someone who isn't asking for
   an internship: before, the draft named neither. `wants_internship()` now lives in `seedreach.fields` and can still
   be imported from `seedreach.outreach.generator`.

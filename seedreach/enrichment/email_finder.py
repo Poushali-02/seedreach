@@ -39,6 +39,9 @@ SNOV_START_URL = "https://api.snov.io/v2/emails-by-domain-by-name/start"
 SNOV_RESULT_URL = "https://api.snov.io/v2/emails-by-domain-by-name/result"
 FINDYMAIL_URL = "https://app.findymail.com/api/search/name"
 SNOV_POLLS, SNOV_WAIT = 10, 3.0  # Snov searches in the background (6 s to 20+ s live): up to 30 s, then move on
+# Seconds a service rests after too many requests: the whole second or minute, as Tomba's docs ask. The day's limit
+# isn't here: the service is off for the run. Free plans: Tomba 1 a second, 2 a minute, 5 a day; Prospeo 1, 20, 50.
+RESTS = {"second": 1.0, "minute": 60.0}
 
 # Inboxes nobody reads as a person (or that would be rude to cold-email).
 _BAD_LOCALPARTS = {
@@ -108,6 +111,18 @@ def has_mx(domain: str, timeout: float = 5.0) -> bool:
         return False
 
 
+def _limit_hit(resp: httpx.Response) -> Optional[str]:
+    """Which limit a 429 is about: "day", "minute", "second", or None when it doesn't say. Tomba and Prospeo send how
+    many requests are left of each; Tomba leaves out the second, and asks to wait 1 (Retry-After)."""
+    for limit, header in (("day", "daily"), ("minute", "minute"), ("second", "second")):
+        if resp.headers.get(f"x-{header}-request-left") == "0":
+            return limit
+    wait = resp.headers.get("retry-after", "")
+    if not wait.isdigit():  # not sent, or a date
+        return None
+    return "second" if int(wait) <= 1 else "minute" if int(wait) <= 60 else "day"
+
+
 class _OptedOut(Exception):
     """A finder service said the person asked it not to process their data (Hunter answers HTTP 451)."""
 
@@ -122,7 +137,8 @@ class EmailFinder:
         self.client = client or httpx.Client(timeout=settings.http_timeout)
         self.apollo_enabled = bool(settings.apollo_api_key)  # off for the run once Apollo refuses the key
         # Finder services, tried in this order; each is dropped for the rest of the run once it refuses the key
-        # or says its credits are used up (free tiers refill monthly, so the next run tries it again).
+        # or says its credits are used up (free tiers refill monthly, so the next run tries it again). One that was
+        # only asked too often in a second or a minute rests and is asked again (_rest).
         self.finders = [name for name, key in (
             ("hunter", settings.hunter_api_key),
             ("prospeo", settings.prospeo_api_key),
@@ -131,6 +147,7 @@ class EmailFinder:
             ("findymail", settings.findymail_api_key),
         ) if key]
         self._snov_token = ""
+        self._rest_until: dict[str, float] = {}  # a service that was asked too often -> when to ask it again
         # Tomba Email Verifier checks left this run, for guesses only (its free credits are few: ration them).
         self.verify_left = max(0, settings.tomba_verify_per_run) \
             if settings.tomba_api_key and settings.tomba_secret_key else 0
@@ -192,12 +209,27 @@ class EmailFinder:
         return self._trusted("hunter", data.get("email"), domain, status == "valid")
 
     # ---- shared by the services ----------------------------------------
+    def _resting(self, name: str) -> bool:
+        return time.monotonic() < self._rest_until.get(name, 0.0)
+
+    def _rest(self, name: str, resp: httpx.Response) -> bool:
+        """After a 429: True when it was only too many requests in a second or a minute. The service is then left alone
+        for that long, while the run goes on, and asked again for a later company. False when it should be off for the
+        run: the day's limit, no word on which limit it was, or refused again right after a rest."""
+        limit = _limit_hit(resp)
+        if limit not in RESTS or name in self._rest_until:
+            return False
+        self._rest_until[name] = time.monotonic() + RESTS[limit]
+        log.warning("%s: too many requests in one %s; asking it again later in this run", name.capitalize(), limit)
+        return True
+
     def _off(self, name: str, resp: httpx.Response) -> None:
-        """Drop a service for the rest of the run: bad key, rate limit, or this month's credits used up."""
+        """Drop a service for the rest of the run: bad key, the day's limit, or this month's credits used up."""
         if name in self.finders:
             self.finders.remove(name)
-        log.warning("%s lookups are off for this run (HTTP %s): %s", name.capitalize(), resp.status_code,
-                    resp.text[:160])
+        limit = _limit_hit(resp) if resp.status_code == 429 else None
+        log.warning("%s lookups are off for this run (HTTP %s%s): %s", name.capitalize(), resp.status_code,
+                    f", limit per {limit}" if limit else "", resp.text[:160])
         return None
 
     @staticmethod
@@ -221,8 +253,11 @@ class EmailFinder:
             log.warning("Prospeo lookup failed: %s", exc)
             return None
         code = body.get("error_code") if isinstance(body, dict) else None
+        if resp.status_code == 429 and self._rest("prospeo", resp):
+            return None
         if resp.status_code == 429 or code in ("INVALID_API_KEY", "INSUFFICIENT_CREDITS") or resp.status_code in (401, 402, 403):
             return self._off("prospeo", resp)
+        self._rest_until.pop("prospeo", None)  # it answered
         if resp.status_code != 200 or not isinstance(body, dict):
             return None
         email = ((body.get("person") or {}).get("email") or {})
@@ -238,8 +273,11 @@ class EmailFinder:
         except httpx.HTTPError as exc:
             log.warning("Tomba lookup failed: %s", exc)
             return None
+        if resp.status_code == 429 and self._rest("tomba", resp):
+            return None
         if resp.status_code in (401, 402, 403, 429):
             return self._off("tomba", resp)
+        self._rest_until.pop("tomba", None)  # it answered
         if resp.status_code != 200:
             return None
         try:
@@ -252,8 +290,8 @@ class EmailFinder:
     def _verify_guess(self, email: str, domain: str) -> Optional[EmailResult]:
         """A guessed address, as "verified" when Tomba's Email Verifier says the mailbox exists ("valid").
         accept_all, unknown and invalid stay unverified. Uses one of this run's `verify_left` checks; out of
-        credits, rate-limited or a bad key ends the checks for the run. Raises _OptedOut on HTTP 451."""
-        if self.verify_left <= 0:
+        credits, the day's limit or a bad key ends the checks for the run. Raises _OptedOut on HTTP 451."""
+        if self.verify_left <= 0 or self._resting("tomba verifier"):  # Tomba counts it apart from its Email Finder
             return None
         self.verify_left -= 1
         try:
@@ -265,10 +303,14 @@ class EmailFinder:
             return None
         if resp.status_code == 451:  # the owner asked Tomba to withhold this address
             raise _OptedOut("tomba")
+        if resp.status_code == 429 and self._rest("tomba verifier", resp):
+            self.verify_left += 1  # a refused request isn't counted by Tomba either
+            return None
         if resp.status_code in (400, 401, 402, 403, 429):
             self.verify_left = 0
             log.warning("Tomba verification is off for this run (HTTP %s): %s", resp.status_code, resp.text[:160])
             return None
+        self._rest_until.pop("tomba verifier", None)  # it answered
         if resp.status_code != 200:
             return None
         try:
@@ -341,6 +383,8 @@ class EmailFinder:
         Raises _OptedOut when a service says the person asked not to have their data processed: the
         remaining services are not asked about them."""
         for name in list(self.finders):
+            if self._resting(name):
+                continue
             if result := getattr(self, f"_{name}")(domain, first, last):
                 return result
         return None
