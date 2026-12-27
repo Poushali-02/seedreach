@@ -6,6 +6,8 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
 ## [Unreleased]
 
 ### Changed
+- `stack` in `profile.json` is optional. Without it, a long email leaves out "My core stack is ..."; short emails
+  never used it. `Profile.stack` is then `""`.
 - Drafts no longer assume you want an internship (#115). With no `ask`, the short email's last line comes from
   `role_pitch` ("I'd love to join Acme as a backend engineer. Would you be open to a quick chat?"); the default
   `subject` is now "Joining {company}", and the old "Internship inquiry - {company}" is replaced by it when
@@ -15,6 +17,28 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   New: `wants_internship()`, `matching_role()`, `Role.internship` and `Finding.role_is_internship`.
 
 ### Added
+- **Emails for any kind of role, not only engineering.** What you ask for in `role_pitch` (else `intro`,
+  `experience`, `stack`) decides: an engineering, AI or data profile gets the same emails as before; anyone else
+  opens with an everyday question about the people who use the product, with a subject to match, instead of a
+  technical one. The question is a separate small prompt that never sees the website, run only when your profile
+  isn't technical or `PLAIN_OPENERS=1` (off by default); without one the email opens with a neutral line.
+  An opening is named only when it's your kind of work, so a marketing candidate's email never mentions a backend
+  opening. New: `seedreach.fields` (`is_technical()`, `title_fits()`, `fit()`, `fields_in()`, `role_sought()`),
+  `write_plain_opener()`, `opening_line()`, `opening_for()`, `BoardCheck.best_for()` and `roles_for()`,
+  `Role.to_dict()`, `Finding.openings` and `Finding.plain` (`openings`, `plain_question` and `plain_subject` in
+  `to_dict()`), and `question=` / `plain_subject=` on `generate_email()` and `question=` on `generate_linkedin()`.
+  `matching_role()` also drops an opening in another field.
+- **`DRAFT_PATTERN_EMAILS`** (on by default, so nothing changes unless you set it to `0`): whether to draft to an
+  address made from the founder's name and the format of the site's other addresses (the site shows `sam.lee@`, so
+  `ada.lovelace@`). Nobody has checked that such an address exists. With `0` the company goes under *Needs a
+  contact* with its LinkedIn note, like a bare guess, and no subject line is written for it. It applies to
+  `find()` and `find_leads()` too. New: `EmailResult.is_pattern`.
+- **No second email to a company you already wrote to yourself.** Before researching a company, and again before
+  saving a draft, seedreach looks for it in your Gmail Sent and Drafts, so emails written by hand or drafted by
+  another tool count too. It needs read access, used only if the saved Gmail token already has it, and reads the
+  date and recipients only. If Gmail can't be read, nothing is drafted and the company is retried next run.
+  `TRACK_MAILBOX=0` turns it off, and research-only pipelines and dry runs never touch the mailbox.
+  New: `seedreach.outreach.already_emailed.already_emailed()` and `AlreadyEmailed`.
 - **The founder's LinkedIn profile for YC companies.** The company's public YC page lists each founder's LinkedIn
   profile; `status`, `python main.py linkedin` and the digest now link to it instead of a LinkedIn search. It is
   taken for the YC founder seedreach uses, or, when the site names the founder, for the one YC founder with
@@ -48,6 +72,17 @@ All notable changes to seedreach are listed here. Versions follow [semantic vers
   `INTERNSHIP_LIST_MAX` and `FUNDING_MAX_AGE_DAYS` from the runner's repo variables.
 
 ### Fixed
+- Tomba and Prospeo are no longer switched off for the whole run after too many requests in one second or minute.
+  Tomba's free plan allows 2 lookups a minute and 5 a day, so runs stopped using it after 2. The service now rests for
+  that second or minute while the run goes on with other companies (nothing waits), and is then asked again. The day's
+  limit, used-up credits, a 429 that doesn't say which limit it was, and a refusal right after a rest still turn it off
+  for the run. The same goes for Tomba's Email Verifier, and a refused check isn't taken from `TOMBA_VERIFY_PER_RUN`.
+  The "lookups are off" log line now names the limit that was hit.
+- A newer internship on a company's job board no longer hides a new-grad opening from someone who isn't asking for
+  an internship: before, the draft named neither. `wants_internship()` now lives in `seedreach.fields` and can still
+  be imported from `seedreach.outreach.generator`.
+- A full-time "trainee" opening is named when the board says it isn't an internship: `generate_email()` and
+  `generate_linkedin()` take `role_is_internship=`, and the pipeline passes what the board said.
 - The scheduled-runs template passes the email-finder keys (`HUNTER_API_KEY`, `PROSPEO_API_KEY`, `TOMBA_API_KEY`,
   `TOMBA_SECRET_KEY`, `SNOV_API_USER_ID`, `SNOV_API_USER_SECRET`, `FINDYMAIL_API_KEY`) from the runner's secrets, as
   the README said it did, and offers `funding` as a source. It is pinned to v0.10.1.

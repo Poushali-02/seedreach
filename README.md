@@ -76,10 +76,10 @@ Edit `profile.json`. It is git-ignored, so your details stay on your machine.
 |---|---|---|
 | `name` | yes | Your full name. The first word is used in the intro. |
 | `intro` | yes | Completes "I'm Alex, ..." e.g. `a Computer Science student (graduating 2028) based in Lisbon`. |
-| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.` or `a backend engineer.` Also the short email's ask when `ask` is unset. |
+| `role_pitch` | yes | Completes "I'd love to join Company as ..." e.g. `a remote Backend intern.`, `a backend engineer.` or `a marketing intern.` Also the short email's ask when `ask` is unset, and what decides whether your emails ask an engineering question or an everyday one (see *Any kind of role* under How it works). |
 | `looking_for` | no | The kinds of role you want, one or more of `internship`, `full-time`, `part-time` and `junior` (an entry-level full-time role): `["internship", "part-time"]`, or one as a plain string. Intern openings on a company's job board are named in a draft only when it includes `internship`; new-grad and junior openings always are. Without `internship`, the old *Internship inquiry* subject is replaced. Left out, it is guessed from `role_pitch`: only the role you name counts (the words before a comma or "after", "with", "once" and the like; bracketed asides are ignored), so `a backend engineer, after my internship at Acme` is full-time. |
 | `experience` | yes | One or two sentences about your most relevant experience. (long emails) |
-| `stack` | yes | Your core technologies, as a phrase. |
+| `stack` | no | Your core technologies, as a phrase. Left out, a long email has no stack sentence. (long emails) |
 | `projects` | no | Paragraphs per company domain: `DevTools`, `Fintech`, `AI Agents`, `B2B SaaS`, and an `Other` fallback. Short emails use the **first sentence of the first paragraph**, so make that sentence your strongest proof (e.g. `I built ExampleCRM, ...`). Without a matching topic or `Other`, a short email quotes the first sentence of `experience` and a long one leaves the projects paragraph out. |
 | `keywords` | no | Your own topics, e.g. `{"Sports": ["sport", "cricket"]}` with a `"Sports"` entry under `projects`. When one of the words is in what the company does (whole words, plurals too), that entry is used instead of the domain's, and the company is never skipped as "not software". Use it where your experience beats a project, e.g. an internship in that field. |
 | `portfolio`, `github`, `linkedin`, `resume`, `phone` | no | Shown at the bottom. Blank ones are left out. |
@@ -196,11 +196,15 @@ each company it drafted to and records where it stands:
   permission. The tracker uses it **only if your saved Gmail token already has it** (turning on
   `JOB_ALERTS=1` once gives it), so it never asks you to sign in again. It reads message dates only, never
   the text of your emails.
+- **It also stops second emails.** With the same read permission, seedreach looks in Sent and Drafts before it
+  researches a company, and again before it saves a draft. If you already wrote to someone there, by hand or
+  with another tool, the company is skipped ("already emailed on 2026-12-01"). It reads the date and recipients
+  only. If Gmail can't be read at that moment, nothing is drafted and the company is tried again next run.
 - `mark` takes any of the stages above, for example to record a reply that came from a different address.
 - `status` shows how many companies are at each stage, plus the ones that replied or moved on.
 - `export --csv` writes every draft with its stage and dates. The file holds email addresses, so keep it
   out of git.
-- `TRACK_MAILBOX=0` turns the tracker off.
+- `TRACK_MAILBOX=0` turns the tracker and the check for earlier emails off.
 
 ### Follow-ups
 
@@ -334,14 +338,17 @@ notes across monorepo packages. Would love to connect.
   the free plan seedreach notices the refusal once and stops asking), the founder's own address on the site,
   then email-finder services in order: Hunter, Prospeo, Tomba, Snov, Findymail (each only with its key; only
   an address the service verified counts, except Findymail, whose results are labelled `found`; a service that
-  says its key is wrong or its credits are used up is skipped for the rest of the run; when Hunter says the founder
+  says its key is wrong or its credits are used up is skipped for the rest of the run; Tomba and Prospeo, when asked
+  too often in a second or a minute, rest that long while the run goes on, and are asked again; when Hunter says the founder
   asked it not to process their data, nothing further is tried and the company is skipped), the founder's name in the format the site's addresses use (`first.last@`), anyone's address on the site,
   then a generic inbox (`hello@`). With Tomba keys, a bare `{first}@domain` guess is first checked with Tomba's
   Email Verifier, at most `TOMBA_VERIFY_PER_RUN` (2) a run since its free plan has 50 checks a month; when the
   mailbox exists it counts as verified. Otherwise the guess is **not drafted**: the company is listed
   under *Needs a contact* in `status` so you can find an address and retry with `target <url> --force`
-  (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). A founder the model names is only used if the
-  site itself names them. For YC companies whose site names no founder, the founders listed on the
+  (`ALLOW_GUESSED_EMAILS=1` restores the old behaviour). An address in the site's format is likelier but just as
+  unchecked: it is drafted by default, and `DRAFT_PATTERN_EMAILS=0` puts those companies under *Needs a contact*
+  too, with their LinkedIn note, if you'd rather have fewer drafts and fewer bounces. A founder the model
+  names is only used if the site itself names them. For YC companies whose site names no founder, the founders listed on the
   company's YC page are used instead (the CEO first). That page also gives the founder's LinkedIn profile,
   which `status`, `linkedin` and the digest link to. It never shows their email: YC only says whether it
   holds one, and shows the address to signed-in users of Work at a Startup, which seedreach doesn't use.
@@ -355,14 +362,21 @@ notes across monorepo packages. Would love to connect.
   `founders@` always counts as the founders' own. `GENERIC_INBOX=always` restores the old behaviour, and
   `GENERIC_INBOX=never` never drafts to one.
 - **Open internships**: if the company's site links to a public Greenhouse, Lever or Ashby job board (on any
-  page read, or on its careers page), seedreach reads the board and, when an engineering, AI or data
-  internship is open, names it in the draft ("I saw your Backend Engineering Intern opening."). Other
-  internships, such as finance or sales, aren't mentioned. Set `CHECK_JOB_BOARDS=0` to turn this off.
+  page read, or on its careers page), seedreach reads the board and, when an internship in your kind of work
+  is open, names it in the draft ("I saw your Backend Engineering Intern opening."). For a technical profile that
+  is engineering, AI and data; for a marketing one, marketing. Openings in other fields aren't mentioned. Set `CHECK_JOB_BOARDS=0` to turn this off.
   Boards only list open postings, but an opening can stay up for months or years after anyone reads
   applications, so internships first posted more than 60 days ago (`MAX_ROLE_AGE_DAYS`, 0 for no limit)
-  aren't named. Among the rest the newest wins, and the digest shows when it was posted. A role whose
+  aren't named. Among the rest the newest wins (new-grad openings before internships if you aren't asking for one), and the
+  digest shows when it was posted. A role whose
   board gives no date is kept. "Open" means the company hasn't taken the posting down, not that it's
   still reading applications.
+- **Any kind of role**: `role_pitch` decides what your emails talk about (then `intro`, `experience` and `stack`,
+  when it only says "an intern"). An engineering, AI or data candidate opens with a technical question about the
+  product. Anyone else (marketing, design, psychology, finance, operations, writing...) opens with an everyday
+  question about the people who use it, from one small extra LLM call, and gets a subject to match; if that call
+  fails, the email opens with a neutral line, never a technical one. The startups are the same for everyone:
+  small software companies.
 - **Email copy**: short by default (about 100–130 words): the opener, who you are, the first sentence of your
   project for the company's domain, one ask, two links and your resume link (always included when `resume`
   is set). `"email_style": "long"` adds your role pitch, every
@@ -411,7 +425,8 @@ notes across monorepo packages. Would love to connect.
     open ones in December 2026). Most apply links go to Workday or Greenhouse rather than the company's site, so
     these openings don't become drafts. The lists are renamed each year (`Summer2027-…`), so update the setting
     when a new one starts.
-- **Dedupe**: one row per registrable domain, plus a unique index on drafted emails. Drafted and skipped
+- **Dedupe**: one row per registrable domain, plus a unique index on drafted emails, plus your own Gmail Sent and
+  Drafts when seedreach may read them (see the tracker above). Drafted and skipped
   companies are never processed again (use `target <url> --force` to retry a skipped one). LLM or Gmail
   outages, and any unexpected error in one company, are not recorded as skips, so those companies are
   retried next time; the run carries on with the next company.
@@ -463,6 +478,9 @@ Known gaps, each the subject of a follow-up:
   avoid false skips. A bootstrapped company that says it has thousands of customers and has been profitable
   for years (Close) is read as large; telling the model to ignore those clues made it miss most real large
   companies instead, so it was left as is.
+- **Other fields of work**: the leads come from startup lists (YC, Hacker News, Product Hunt), and Hacker News is
+  searched for backend, Python and AI posts, so organisations such as clinics, NGOs, schools or publishers aren't
+  found. Job boards are only read for internships and new-grad roles.
 - **Domains**: reading more pages made the domain slightly less accurate and less stable; consumer and
   health companies are sometimes filed as B2B SaaS or AI Agents.
 - **Funding news from India**: Inc42, Entrackr and Startup Chronicle articles rarely link the company's own

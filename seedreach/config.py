@@ -127,10 +127,17 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     headless: bool = False  # set on servers/CI: never open a browser for Gmail sign-in
     allow_guessed_emails: bool = False  # draft to {first}@domain guesses with no evidence (most bounce or go unread)
+    # Draft to an address made from the founder's name and the format of the site's other addresses (the site shows
+    # sam.lee@, so ada.lovelace@)? Nobody has checked that it exists. Off: the company goes under "Needs a contact".
+    draft_pattern_emails: bool = True
     # Draft to a generic inbox (hello@, info@, contact@, team@)? "no_founder" (default): only when the site
     # names no founder; when it does, the company goes under "Needs a contact" so you can reach the founder
     # directly. "always": the old behaviour. "never": never. founders@ always counts as the founders' own.
     generic_inbox: Literal["always", "no_founder", "never"] = "no_founder"
+    # Also write an everyday opening question and subject for each company, for candidates who aren't engineers
+    # (one small extra LLM call). Always done when your own profile isn't technical; turn it on only when the
+    # research is shared by people with different profiles.
+    plain_openers: bool = False
     # Read the company's public Greenhouse/Lever/Ashby board for open internships and name one in the draft
     check_job_boards: bool = True
     # Skip companies the model says clearly don't sell software (hardware makers, services such as clinics
@@ -148,7 +155,8 @@ class Settings(BaseSettings):
     job_alert_days: int = 3  # how far back to look for alert emails
     # After each real run, check which drafts you sent and which got a reply or bounced (`status` shows it).
     # Sent, replies and bounces need read access, used only if your Gmail token already has it (JOB_ALERTS=1
-    # gives it); without it, only "draft gone" is seen. 0 turns the tracker off.
+    # gives it); without it, only "draft gone" is seen. With it, a company already in your Sent or Drafts is
+    # skipped before drafting. 0 turns both off.
     track_mailbox: bool = True
     # One follow-up draft, in the same Gmail conversation, for companies you emailed this many days ago that
     # haven't replied (needs the tracker's read access). 0 turns follow-ups off.

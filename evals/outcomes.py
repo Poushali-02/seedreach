@@ -59,6 +59,8 @@ def _reason(reason: Optional[str]) -> str:
         ("scrape failed", "site didn't load"),
         ("not the company's own site", "not the company's site"),
         ("already drafted", "address already drafted"),
+        ("already emailed", "already emailed (Gmail)"),
+        ("already has a draft", "already emailed (Gmail)"),
     ):
         if key in r:
             return label

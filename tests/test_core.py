@@ -293,6 +293,21 @@ def test_projects_are_optional(tmp_path: Path):
         load_profile(path)
 
 
+def test_stack_is_optional(tmp_path: Path):
+    good = json.loads((EXAMPLE_PROFILE).read_text(encoding="utf-8")) | {"email_style": "long"}
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps(good), encoding="utf-8")
+    with_stack = generate_email(_company("DevTools"), load_profile(path)).body
+    assert "My core stack is " in with_stack
+    for bare in ({k: v for k, v in good.items() if k != "stack"}, good | {"stack": ""}, good | {"stack": None}):
+        path.write_text(json.dumps(bare), encoding="utf-8")
+        profile = load_profile(path)
+        assert profile.stack == ""
+        body = generate_email(_company("DevTools"), profile).body
+        assert "stack" not in body and profile.experience in body
+        assert body.count("\n\n") == with_stack.count("\n\n")  # only the sentence goes, not the section
+
+
 def test_a_reply_brief_without_projects_is_grounded_in_experience():
     from seedreach.briefs import SYSTEM_PROMPT, write_brief
 
@@ -377,10 +392,11 @@ def test_email_finder_order_and_site_pattern(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
     # the founder's own address on the site beats everything else
     r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "ada@x.com", "hello@x.com"])
-    assert (r.email, r.confidence) == ("ada@x.com", "on site")
+    assert (r.email, r.confidence, r.is_pattern) == ("ada@x.com", "on site", False)
     # someone else's first.last address shows the format: the founder's address follows it
     r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "hello@x.com"])
     assert (r.email, r.confidence, r.is_guess) == ("ada.lovelace@x.com", "pattern from site", False)
+    assert r.is_pattern
     r = f.find("x.com", "X", "Ada", None, ["maria@x.com"])
     assert (r.email, r.confidence) == ("ada@x.com", "pattern from site")
     # first.last needs a last name; without one, fall back to what the site prints
@@ -540,6 +556,89 @@ def test_a_service_out_of_credits_is_skipped_and_the_next_one_tried(monkeypatch:
 
 
 TOMBA_ONLY = dict(tomba_api_key="t", tomba_secret_key="ts")
+# The headers of a 429, as each service's docs describe them
+_LEFT = lambda day, minute, **more: {"x-daily-request-left": day, "x-minute-request-left": minute, **more}
+A_SECOND = {"tomba": _LEFT("4", "1", **{"Retry-After": "1"}), "prospeo": _LEFT("40", "12", **{"x-second-request-left": "0"})}
+A_MINUTE = {"tomba": _LEFT("3", "0", **{"Retry-After": "58"}), "prospeo": _LEFT("30", "0", **{"x-second-request-left": "0"})}
+A_DAY = {"tomba": _LEFT("0", "0", **{"Retry-After": "81000"}), "prospeo": _LEFT("0", "9", **{"x-second-request-left": "0"})}
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch):
+    """The email finder's clock, moved by hand: clock.now += seconds. Sleeping fails the test."""
+    from types import SimpleNamespace
+    c = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(email_finder, "time", SimpleNamespace(monotonic=lambda: c.now))
+    return c
+
+
+def _busy(name, monkeypatch, answers):
+    """A finder with one service, which gives `answers` in turn: the headers of a 429, or an address it verified."""
+    import httpx
+    left = list(answers)
+
+    def answer(request):
+        a = left.pop(0)
+        if isinstance(a, dict):
+            return httpx.Response(429, headers=a, json={"error": "Rate limit exceeded"})
+        return httpx.Response(200, json={"data": {"email": a, "verification": {"status": "valid"}},
+                                         "person": {"email": {"email": a, "status": "VERIFIED"}}})
+    keys = TOMBA_ONLY if name == "tomba" else {"prospeo_api_key": "p"}
+    return _services({f"api.{name}.io": answer}, monkeypatch, **keys)
+
+
+def _ask(f, domain="shiplog.dev"):
+    return f.find(domain, "S", "Ada", "L", [])
+
+
+@pytest.mark.parametrize("name", ["tomba", "prospeo"])
+@pytest.mark.parametrize("limit, seconds", [(A_SECOND, 1), (A_MINUTE, 60)], ids=["second", "minute"])
+def test_a_service_asked_too_often_rests_and_is_asked_again(monkeypatch, clock, name, limit, seconds):
+    f, seen = _busy(name, monkeypatch, [limit[name], "ada@acme.dev", limit[name], "ada@loopline.dev"])
+    assert _ask(f) is None
+    clock.now += seconds - 0.5
+    assert _ask(f) is None and len(seen) == 1  # still resting: not asked, and the run didn't wait
+    clock.now += 0.5
+    assert _ask(f, "acme.dev").source == name
+    assert _ask(f) is None  # too often again, after an answer in between: it rests again
+    clock.now += seconds
+    assert _ask(f, "loopline.dev").source == name and f.finders == [name]
+
+
+@pytest.mark.parametrize("name", ["tomba", "prospeo"])
+@pytest.mark.parametrize("answers", ["the day's limit", "no word on which", "a date", "refused after a rest"])
+def test_any_other_429_turns_the_service_off_for_the_run(monkeypatch, clock, name, answers):
+    given = {"the day's limit": [A_DAY[name]], "no word on which": [{}],
+             "a date": [{"Retry-After": "Sun, 27 Dec 2026 00:00:00 GMT"}],
+             "refused after a rest": [A_MINUTE[name], A_MINUTE[name]]}[answers]
+    f, seen = _busy(name, monkeypatch, given)
+    for _ in range(4):
+        assert _ask(f) is None
+        clock.now += 60
+    assert f.finders == [] and len(seen) == len(given)
+
+
+def test_while_one_service_rests_the_next_is_asked(monkeypatch: pytest.MonkeyPatch, clock):
+    import httpx
+    f, seen = _services({"api.tomba.io": lambda r: httpx.Response(429, headers=A_MINUTE["tomba"]),
+                         "app.findymail.com": _r(contact={"email": "ada@shiplog.dev"})}, monkeypatch,
+                        **TOMBA_ONLY, findymail_api_key="f")
+    assert _ask(f).source == "findymail" and _ask(f).source == "findymail"
+    assert sum("tomba" in s for s in seen) == 1 and f.finders == ["tomba", "findymail"]
+
+
+def test_a_refused_tomba_check_isnt_used_up(monkeypatch: pytest.MonkeyPatch, clock):
+    import httpx
+    answers = [httpx.Response(429, headers=A_MINUTE["tomba"]),
+               httpx.Response(200, json={"data": {"email": {"status": "valid"}}})]
+    f, seen = _services({"api.tomba.io/v1/email-finder": _r(data={}),
+                         "api.tomba.io/v1/email-verifier": lambda r: answers.pop(0)}, monkeypatch, **TOMBA_ONLY)
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    assert _ask(f).is_guess and _ask(f).is_guess and f.verify_left == 2
+    assert sum("email-verifier" in s for s in seen) == 1  # it rests; the Email Finder, counted apart, doesn't
+    assert sum("email-finder" in s for s in seen) == 2
+    clock.now += 60
+    assert _ask(f).confidence == "verified" and f.verify_left == 1
 
 
 def _verifier(status_or_code, monkeypatch, **keys):
@@ -1443,7 +1542,7 @@ def _traced_pipeline(tmp_path: Path, founder_text: str):
         url=url, domain="useshiplog.com", text=founder_text, pages=[url, url + "/about"], truncated=True))
     pipe.extractor = FakeExtractor()
     pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "pattern from site"))
-    pipe.gmail = NS(create_draft=lambda *a: "draft-1")
+    pipe.gmail, pipe.can_read_mail = NS(create_draft=lambda *a: "draft-1"), False
     pipe.company_facts = NS(enabled=False, lookup=lambda domain: None)  # no Apollo key
     return pipe
 
@@ -1676,6 +1775,41 @@ def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):
     pipe.settings = Settings(allow_guessed_emails=True)
     pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "guess"))
     assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+
+
+def test_pattern_address_is_drafted_unless_switched_off(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from seedreach.enrichment.email_finder import EmailResult
+    from seedreach.pipeline import Result
+
+    def pipeline(name: str, settings: Settings, confidence: str = "pattern from site", source: str = "heuristic"):
+        (tmp_path / name).mkdir()
+        pipe = _traced_pipeline(tmp_path / name, "Shiplog was started by Ada.")
+        pipe.settings = settings
+        pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", source, confidence))
+        return pipe
+
+    off = Settings(draft_pattern_emails=False)
+    assert pipeline("default", Settings()).process("https://useshiplog.com", "hn").outcome == "drafted"
+
+    pipe = pipeline("off", off)
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.draft is None
+    assert r.detail == "needs contact: guessed ada@useshiplog.com from the site's address format, not verified"
+    assert pipe.db.stats()["drafted"] == 0
+    (row,) = pipe.db.needs_contact()  # listed for LinkedIn instead, with the note ready to paste
+    assert (row["domain"], row["founder_name"]) == ("useshiplog.com", "Ada")
+    (saved,) = pipe.db.linkedin_texts("useshiplog.com")
+    assert r.linkedin and saved["linkedin_note"] == r.linkedin.note
+
+    # research-only callers get the same answer
+    assert isinstance(pipeline("find", off).find("https://useshiplog.com", "hn"), Result)
+    # allowing bare guesses doesn't allow these: the two settings are separate
+    both = Settings(draft_pattern_emails=False, allow_guessed_emails=True)
+    assert pipeline("both", both).process("https://useshiplog.com", "hn").outcome == "skipped"
+    # only this kind of address is affected
+    assert pipeline("on-site", off, "on site", "mailto").process("https://useshiplog.com", "hn").outcome == "drafted"
+    assert pipeline("verified", off, "verified", "hunter").process("https://useshiplog.com", "hn").outcome == "drafted"
 
 
 def test_founder_not_on_the_page_is_not_used(tmp_path: Path):
